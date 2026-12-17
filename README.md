@@ -1,0 +1,71 @@
+# luvasm
+
+x86-64 machine code written as a typed Java list. The Java compiler checks the grammar, a verifier checks memory safety before a byte runs, and the result is called like any Java object. No compiler, assembler or native library is involved: Java writes the bytes itself.
+
+```java
+import static luvasm.Asm.*;
+import static luvasm.Cond.*;
+import static luvasm.R64.*;
+
+static final Jit jit = new Jit();
+
+// a[i], or a trap when i is outside. One unsigned compare is the whole bounds check.
+static final Call3<MemorySegment, Long, Long, Long> GET = jit.link(
+    fn(in(i64), int64(), len(), retI64, (a, i, n) -> {
+        var bad = new Label("outOfRange"); var ok = new Label("ok");
+        return code(
+            block().when(cmp(i, n), AE, bad).orElse(ok),
+            block(ok, mov(RAX, qword(a, i))).ret(),
+            block(bad).trap()
+        ).given(a.has(n));
+    }));
+
+long x = GET.call(segment, 3L, 10L);
+```
+
+Needs JDK 25 and `--enable-native-access=ALL-UNNAMED`. Runs natively on Windows and Linux on x86-64, and in managed mode everywhere.
+
+## What is checked, and when
+
+**By javac, as you type.** Register widths cannot be mixed. Memory is reached only through a declared pointer, with its element size, and a buffer declared `in(..)` cannot be written. Every block has exactly one exit, and a branch names both targets. A branch carries the instruction that sets its flags, and `dec` followed by an unsigned condition does not compile, because `dec` leaves the carry flag stale. `push`, `pop` and the stack pointer are not offered; `saving(RBX)` makes the library emit matching ones.
+
+**By the verifier, when the function is assembled.** Every register is written before it is read, on every path. A pointer register still holds that pointer. Every access is inside its buffer, for every value the arguments can have. No pointer is stored or returned. What it cannot prove it refuses, and it says what is missing:
+
+```
+loop: vaddps ymm0, ymm0, ymmword ptr [rcx+rax*4]: may run past the end of argument 1: needs rax + 8 <= argument 2; known: ...
+```
+
+**At each call.** The contract in `given(..)` is checked against the real segments: long enough, writable, count not negative. This costs a few nanoseconds.
+
+**If it goes wrong anyway.** `.trap()` is an `AsmTrap` exception in Java, not a dead process. A function called after its `Jit` is closed throws. A function that needs AVX2 is not linked on a processor without it.
+
+`Raw.qword(RCX, 8)` is the way out: nobody checks it, it says `Raw` in the source, and `asm(fn).raw()` counts them.
+
+## Managed mode
+
+`Managed.link(fn)` runs the same function without any native code. Java carries out each instruction, and a pointer always belongs to the buffer it came from, so anything that would crash a process is an `AsmFault` naming the instruction. It is slow. Use it to see what a refused function does, to try code that uses `Raw`, or through `jit.linkAnywhere(fn)`, which falls back to it where the processor cannot run the code.
+
+## Native programs
+
+`NativeFiles` writes the assembler source, the C header and the list of names for a binding generator, all from the declarations. `trials/teavm-native` links them into an exe made by TeaVM's C backend, and also assembles a function at run time inside that exe. There a caller must keep the contract itself, and `.trap()` stops the program.
+
+## Related work
+
+The ideas are not new. Typed Assembly Language (Morrisett and others) gave assembly types that guarantee memory safety; the Linux eBPF verifier showed how to follow every path and track the bounds of every register; GraalVM's managed mode for C gave each pointer its allocation. [ffmasm](https://github.com/YaSuenag/ffmasm) assembled from Java through FFM before this did, and also supports ARM64.
+
+## Not there yet
+
+- Functions with more arguments than fit in registers (four on Windows), stack memory, and calls from assembly to other functions.
+- Loops that move a pointer instead of an index: the verifier follows `add(p, 16)`, but not a pointer that changes round a loop.
+- AVX-512, ARM processors, macOS.
+- The wrong result: the verifier proves that code stays inside its buffers, not that it computes what you meant.
+
+## Build
+
+`mvn install`. clang on the PATH lets the encoder test compare against it; without clang that test is skipped. The Windows and Linux bindings under `luvasm.os` are generated from the real system headers by `bindings/gen-bindings.cmd`, never typed.
+
+## How it is tested
+
+- 20,000 random instructions must encode to the same bytes as clang's assembler.
+- About 40 snippets of wrong assembly must be refused by javac, and some 30 wrong functions by the verifier, for the stated reason.
+- Random functions (30,000 per build, `-Dluvasm.fuzz=` for more): whatever the verifier accepts must run in managed mode without a fault, and give the same result and memory on the processor.

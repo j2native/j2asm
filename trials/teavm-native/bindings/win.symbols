@@ -1,0 +1,9 @@
+# What the trial needs from Windows. Win.java is generated from this by gen-win.cmd; never edit it or type a signature by hand.
+malloc malloc fails=NULL releases=free
+free free
+VirtualAlloc virtualAlloc fails=NULL
+VirtualProtect virtualProtect
+MEM_COMMIT
+MEM_RESERVE
+PAGE_READWRITE
+PAGE_EXECUTE_READ
