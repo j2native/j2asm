@@ -58,6 +58,7 @@ The ideas are not new. Typed Assembly Language (Morrisett and others) gave assem
 - Functions with more arguments than fit in registers (four on Windows), stack memory, and calls from assembly to other functions.
 - Loops that move a pointer instead of an index: the verifier follows `add(p, 16)`, but not a pointer that changes round a loop.
 - AVX-512, ARM processors, macOS.
+- An end: nothing proves that a loop stops. Native code that never returns cannot be interrupted from Java, and under `linkCritical` it also holds up the garbage collector. `Managed` stops after a number of instructions.
 - The wrong result: the verifier proves that code stays inside its buffers, not that it computes what you meant.
 
 ## Build
@@ -69,3 +70,5 @@ The ideas are not new. Typed Assembly Language (Morrisett and others) gave assem
 - 20,000 random instructions must encode to the same bytes as clang's assembler.
 - About 40 snippets of wrong assembly must be refused by javac, and some 30 wrong functions by the verifier, for the stated reason.
 - Random functions (30,000 per build, `-Dluvasm.fuzz=` for more): whatever the verifier accepts must run in managed mode without a fault, and give the same result and memory on the processor.
+
+This is strong evidence, not a proof. In its first days the verifier had two holes, both from its own arithmetic overflowing on numbers near 2^63, and the random test missed them because its constants were small. Both are closed, and the test now uses such numbers.

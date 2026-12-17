@@ -16,10 +16,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class FuzzTest {
 	static final R64[] SCRATCH = { RAX, R10, R11, RCX, RDX, R8, R9 };
 	static final int[] SMALL = { 0, 1, 2, 3, 4, 8, -1, -2 };
+	/** Where arithmetic about numbers goes wrong, the verifier's own included. */
+	static final long[] EDGE = { Long.MAX_VALUE, Long.MIN_VALUE, 1L << 63 - 3, 1L << 62, 1L << 61, 1L << 60, Integer.MAX_VALUE, Integer.MIN_VALUE, 1L << 32 };
 	final Random rnd = new Random(Long.getLong("luvasm.seed", 1));
 	<T> T pick(List<T> a) { return a.get(rnd.nextInt(a.size())); }
 	R64 r() { return SCRATCH[rnd.nextInt(rnd.nextInt(12) == 0 ? SCRATCH.length : 3)]; } // mostly the registers the entry sets
 	int small() { return SMALL[rnd.nextInt(SMALL.length)]; }
+	long edge() { return EDGE[rnd.nextInt(EDGE.length)] * (rnd.nextInt(3) == 0 ? -1 : 1) + small(); }
 
 	Ptr<El.I64> at(Rw<El.I64> p) { return rnd.nextInt(4) == 0 ? p.in(r()) : p; }
 	Rw<El.I64> to(Rw<El.I64> p) { return rnd.nextInt(4) == 0 ? p.in(r()) : p; }
@@ -28,13 +31,14 @@ class FuzzTest {
 		return switch (rnd.nextInt(6)) { case 0 -> test(r(), r()); case 1 -> cmp(number(n, x), small()); case 2 -> sub(r(), small()); default -> cmp(number(n, x), rnd.nextBoolean() ? n : number(n, x)); };
 	}
 	Straight straight(Rw<El.I64> p, Num n, Num x) {
-		return switch (rnd.nextInt(22)) {
+		return switch (rnd.nextInt(25)) {
 			case 0 -> mov(r(), number(n, x)); case 1 -> mov(r(), (long) small()); case 2 -> mov(r(), p); case 3 -> add(r(), small()); case 4 -> add(r(), 8 * small());
 			case 5 -> sub(r(), small()); case 6 -> inc(r()); case 7 -> dec(r()); case 8 -> lea(r(), r(), small()); case 9 -> xor(r(), r());
 			case 10 -> on(setter(n, x), cmov(Cond.of(rnd.nextInt(16)), r(), number(n, x)));
 			case 11 -> mov(R32.values()[r().code()], R32.values()[r().code()]); case 12 -> and(r(), 7); case 13 -> shr(r(), 1 + rnd.nextInt(60)); case 14 -> imul(r(), r());
 			case 15 -> mov(to(p) instanceof Rw<El.I64> q ? qword(q, number(n, x), small()) : null, number(n, x)); case 16 -> add(qword(to(p), small()), 3);
 			case 17 -> mov(qword(to(p), r()), rnd.nextInt(100)); case 18 -> neg(r());
+			case 19, 20 -> mov(r(), edge()); case 21 -> add(r(), r()); case 22 -> sub(r(), r());
 			default -> mov(r(), rnd.nextInt(3) == 0 ? qword(at(p), small()) : qword(at(p), number(n, x), rnd.nextInt(3) == 0 ? small() : 0));
 		};
 	}
@@ -66,7 +70,7 @@ class FuzzTest {
 			var blocks = new ArrayList<Block>();
 			for (var l : labels) {
 				var body = new ArrayList<Straight>();
-				if (blocks.isEmpty()) for (var r : List.of(RAX, R10, R11)) body.add(rnd.nextInt(8) == 0 ? mov(r, p) : rnd.nextBoolean() ? mov(r, 0L) : mov(r, rnd.nextBoolean() ? n : x));
+				if (blocks.isEmpty()) for (var r : List.of(RAX, R10, R11)) body.add(rnd.nextInt(8) == 0 ? mov(r, p) : rnd.nextBoolean() ? mov(r, rnd.nextInt(6) == 0 ? edge() : 0L) : mov(r, rnd.nextBoolean() ? n : x));
 				if (blocks.isEmpty()) guarded = null;
 				if (guarded != null && rnd.nextInt(5) != 0) {
 					body.add(guardedUse(p));
@@ -80,14 +84,14 @@ class FuzzTest {
 					: rnd.nextInt(5) == 0 ? b.whenFlags(Cond.of(rnd.nextInt(16)), pick(labels)).orElse(labels.get(blocks.size() + 1))
 					: b.when(setter(n, x), Cond.of(rnd.nextInt(16)), pick(labels)).orElse(labels.get(blocks.size() + 1)));
 			}
-			return code(blocks.toArray(Block[]::new)).given(p.has(n), n.atLeast(rnd.nextInt(3)));
+			return code(blocks.toArray(Block[]::new)).given(rnd.nextInt(4) == 0 ? p.has(2) : rnd.nextInt(6) == 0 ? p.has(x) : p.has(n), n.atLeast(rnd.nextInt(4) == 0 ? Math.min(edge(), 2) : rnd.nextInt(3)), x.atLeast(rnd.nextInt(4) == 0 ? rnd.nextInt(2) : Long.MIN_VALUE));
 		});
 	}
 	record Outcome(Object result, List<Long> memory) {}
 	static Outcome run(Call3<MemorySegment, Long, Long, Long> f, MemorySegment s, long[] start, long x) {
 		MemorySegment.copy(start, 0, s, JAVA_LONG, 0, start.length);
 		Object r;
-		try { r = f.call(s, (long) start.length, x); } catch (AsmTrap t) { r = t.getMessage(); }
+		try { r = f.call(s, (long) start.length, x); } catch (AsmTrap t) { r = t.getMessage(); } catch (IllegalArgumentException broken) { r = "contract"; }
 		return new Outcome(r, Arrays.stream(s.toArray(JAVA_LONG)).boxed().toList());
 	}
 	@Test void whatIsAcceptedIsSafe() {

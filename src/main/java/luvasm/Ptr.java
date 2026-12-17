@@ -9,7 +9,7 @@ public sealed interface Ptr<E> extends Gpr64 permits Ro, Rw {
 	default Pre has(Num count) { return new Rule.Has(region(), count.param, 0); }
 	/** Contract: the buffer holds at least count elements. */
 	default Pre has(long count) {
-		if (count < 0) throw new AsmError("a buffer cannot hold " + count + " elements");
+		if (count < 0 || count > State.MAX) throw new AsmError("a buffer cannot hold " + count + " elements");
 		return new Rule.Has(region(), -1, count);
 	}
 }

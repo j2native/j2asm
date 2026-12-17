@@ -26,8 +26,8 @@ final class State {
 	static long key(int x, int y) { return (long) x << 32 | y; }
 	static int left(long key) { return (int) (key >> 32); }
 	static int right(long key) { return (int) key; }
-	/** Learn x + c <= y. */
-	void learn(int x, int y, long c) { if (x != y) le.merge(key(x, y), c, Math::max); }
+	/** Learn x + c <= y. A fact about a number too far away is left out: knowing less is safe. */
+	void learn(int x, int y, long c) { if (x != y && Val.near(c)) le.merge(key(x, y), c, Math::max); }
 	Long lower(Sum n) {
 		if (n.sym() == 0) return n.k();
 		var c = le.get(key(0, n.sym()));
@@ -53,11 +53,11 @@ final class State {
 		return lo != null && hi != null && lo >= 0 && hi <= 2 * MAX;
 	}
 	/** A sum stays tracked only while it provably cannot wrap. */
-	Val tracked(Sum n) { return small(n) ? n : Val.ANY; }
+	Val tracked(Val x) { return small(x) ? x : Val.ANY; }
 	Val plus(Val x, long k) {
 		return switch (x) {
-			case Sum n -> tracked(new Sum(n.sym(), n.k() + k));
-			case To p -> new To(p.r(), p.off() + k);
+			case Sum n -> tracked(Val.sum(n.sym(), n.k() + k));
+			case To p -> Val.near(p.off() + k) ? new To(p.r(), p.off() + k) : Val.MAYBE_POINTER;
 			case Any a -> a;
 			case Unset u -> Val.ANY;
 		};

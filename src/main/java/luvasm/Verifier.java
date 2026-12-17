@@ -142,7 +142,8 @@ final class Verifier {
 				var left = side(b, s, phis, x, State.left(k));
 				var right = side(b, s, phis, y, State.right(k));
 				if (left == null || right == null || left.sym() == right.sym()) continue;
-				out.merge(State.key(left.sym(), right.sym()), c - left.k() + right.k(), Math::max);
+				var moved = c - left.k() + right.k();
+				if (Val.near(moved)) out.merge(State.key(left.sym(), right.sym()), moved, Math::max);
 			}
 		});
 		return out;

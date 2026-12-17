@@ -63,6 +63,7 @@ final class Transfer {
 		if (off % rg.elem() != 0) { err("reaches " + rg + " between two elements"); return; }
 		var d = off / rg.elem() + n.k();
 		var end = d + (width + rg.elem() - 1) / rg.elem();
+		if (!Val.near(d) || !Val.near(end)) { err("reaches far outside " + rg); return; }
 		var lo = s.lower(new Sum(n.sym(), d));
 		if (lo == null || lo < 0) err("may reach below the start of " + rg + ": needs " + fact(0, -d, n.sym()) + known(s, n.sym(), 0));
 		var h = lengths.get(rg);
@@ -91,7 +92,7 @@ final class Transfer {
 		if (errors != null) line = Print.line(ins);
 		switch (ins) {
 			case Op.Mov64(var d, var x) -> s.g[d.code()] = read(s, x);
-			case Op.MovImm(var d, var v) -> s.g[d.code()] = new Sum(0, v);
+			case Op.MovImm(var d, var v) -> s.g[d.code()] = Val.sum(0, v);
 			case Op.Mov32(var d, var x) -> s.g[d.code()] = read(s, x);
 			case Op.Store64(var d, var x) -> {
 				stored(read(s, x));

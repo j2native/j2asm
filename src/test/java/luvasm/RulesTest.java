@@ -79,6 +79,17 @@ class RulesTest {
 		refused("may run past", fn(in(i64), len(), retI64, (a, n) -> code(block(mov(RAX, qword(a, 0))).ret()).given(a.has(n))));
 		assertDoesNotThrow(() -> asm(fn(in(i64), len(), retI64, (a, n) -> code(block(mov(RAX, qword(a, 0))).ret()).given(a.has(n), n.atLeast(1)))));
 	}
+	/** The verifier's own arithmetic must not wrap: these were accepted once, and wrote in front of the buffer. */
+	@Test void hugeNumbers() {
+		for (var big : new long[] { Long.MAX_VALUE, Long.MAX_VALUE - 1, Long.MIN_VALUE, Long.MIN_VALUE + 1, 1L << 62, 1L << 61, -(1L << 62) }) {
+			refused("not proven safe", fn(out(i64), retVoid, p -> code(block(mov(RAX, big), mov(qword(p, RAX), 37)).ret()).given(p.has(1))));
+			refused("not proven safe", fn(out(i64), retVoid, p -> code(block(mov(R10, big), mov(RAX, 8L), add(RAX, R10), mov(qword(p, RAX), 37)).ret()).given(p.has(1))));
+			refused("not proven safe", fn(out(i64), retVoid, p -> code(block(mov(RAX, big), mov(R10, p), add(R10, RAX), mov(qword(p.in(R10), 0), 37)).ret()).given(p.has(1))));
+			refused("not proven safe", fn(in(i64), len(), retI64, (p, n) -> code(block(mov(RAX, qword(p, n, -1))).ret()).given(p.has(n), n.atLeast(Math.min(big, 0)))));
+			refused("not proven safe", fn(in(i64), int64(), retI64, (p, n) -> code(block(mov(RAX, qword(p, n, -1))).ret()).given(p.has(n), n.atLeast(Math.min(big, 0)))));
+		}
+		assertThrows(AsmError.class, () -> asm(fn(in(i64), retI64, p -> code(block(mov(RAX, qword(p, 0))).ret()).given(p.has(Long.MAX_VALUE)))));
+	}
 	@Test void rawIsTrustedAndCounted() {
 		Fn<Call1<Long, Long>> f = fn(int64(), retI64, n -> code(block(mov(R10, n), mov(RAX, Raw.qword(R10, 8))).ret()));
 		assertEquals(1, asm(f).raw());
