@@ -25,6 +25,15 @@ long x = GET.call(segment, 3L, 10L);
 
 Needs JDK 25 and `--enable-native-access=ALL-UNNAMED`. Runs natively on Windows and Linux on x86-64, and in managed mode everywhere.
 
+## Four grades of safety
+
+Safety is not all or nothing here. The same function can run in any of these ways, and you choose:
+
+1. **Managed.** Java carries out each instruction and checks every access. Slow, and a bad access is an exception.
+2. **Native in the JVM.** The processor runs the instructions at full speed. What types cannot prove, the verifier proves before the first byte runs, and each call checks the buffers it was given.
+3. **Native with `Raw`.** One address is taken out of the checks, by name, where you know better than the verifier.
+4. **Native program.** Linked into an exe with no JVM at all. The proofs still hold, and the caller keeps the contract.
+
 ## What is checked, and when
 
 **By javac, as you type.** Register widths cannot be mixed. Memory is reached only through a declared pointer, with its element size, and a buffer declared `in(..)` cannot be written. Every block has exactly one exit, and a branch names both targets. A branch carries the instruction that sets its flags, and `dec` followed by an unsigned condition does not compile, because `dec` leaves the carry flag stale. `push`, `pop` and the stack pointer are not offered; `saving(RBX)` makes the library emit matching ones.
