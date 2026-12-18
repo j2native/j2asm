@@ -1,11 +1,11 @@
-# luvasm
+# j2asm
 
 x86-64 machine code written as a typed Java list. The Java compiler checks the grammar, a verifier checks memory safety before a byte runs, and the result is called like any Java object. No compiler, assembler or native library is involved: Java writes the bytes itself.
 
 ```java
-import static luvasm.Asm.*;
-import static luvasm.Cond.*;
-import static luvasm.R64.*;
+import static j2asm.Asm.*;
+import static j2asm.Cond.*;
+import static j2asm.R64.*;
 
 static final Jit jit = new Jit();
 
@@ -72,12 +72,12 @@ The ideas are not new. Typed Assembly Language (Morrisett and others) gave assem
 
 ## Build
 
-`mvn install`. clang on the PATH lets the encoder test compare against it; without clang that test is skipped. The Windows and Linux bindings under `luvasm.os` are generated from the real system headers by `bindings/gen-bindings.cmd`, never typed.
+`mvn install`. clang on the PATH lets the encoder test compare against it; without clang that test is skipped. The Windows and Linux bindings under `j2asm.os` are generated from the real system headers by `bindings/gen-bindings.cmd`, never typed.
 
 ## How it is tested
 
 - 20,000 random instructions must encode to the same bytes as clang's assembler.
 - About 40 snippets of wrong assembly must be refused by javac, and some 30 wrong functions by the verifier, for the stated reason.
-- Random functions (30,000 per build, `-Dluvasm.fuzz=` for more): whatever the verifier accepts must run in managed mode without a fault, and give the same result and memory on the processor.
+- Random functions (30,000 per build, `-Dj2asm.fuzz=` for more): whatever the verifier accepts must run in managed mode without a fault, and give the same result and memory on the processor.
 
 This is strong evidence, not a proof. In its first days the verifier had two holes, both from its own arithmetic overflowing on numbers near 2^63, and the random test missed them because its constants were small. Both are closed, and the test now uses such numbers.

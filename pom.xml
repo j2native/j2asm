@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <groupId>io.github.luvml</groupId>
-    <artifactId>luvasm</artifactId>
+    <groupId>io.github.j2native</groupId>
+    <artifactId>j2asm</artifactId>
     <version>0.1-SNAPSHOT</version>
-    <name>luvasm</name>
+    <name>j2asm</name>
     <description>x86-64 machine code as a typed Java list: the Java compiler checks the grammar, a verifier checks memory safety before a byte runs, and the result is called like any Java object, in a normal JVM or in a native program.</description>
-    <url>https://github.com/luvml/luvasm</url>
+    <url>https://github.com/j2native/j2asm</url>
     <licenses>
         <license>
             <name>Apache License, Version 2.0</name>
@@ -16,16 +16,16 @@
     </licenses>
     <developers>
         <developer>
-            <id>luvml</id>
+            <id>j2native</id>
             <name>Ivan Velikanov</name>
             <email>ivan.velikanov.dev@gmail.com</email>
-            <url>https://github.com/luvml</url>
+            <url>https://github.com/j2native</url>
         </developer>
     </developers>
     <scm>
-        <connection>scm:git:git://github.com/luvml/luvasm.git</connection>
-        <developerConnection>scm:git:ssh://github.com:luvml/luvasm.git</developerConnection>
-        <url>https://github.com/luvml/luvasm</url>
+        <connection>scm:git:git://github.com/j2native/j2asm.git</connection>
+        <developerConnection>scm:git:ssh://github.com:j2native/j2asm.git</developerConnection>
+        <url>https://github.com/j2native/j2asm</url>
     </scm>
     <properties>
         <maven.compiler.release>25</maven.compiler.release>

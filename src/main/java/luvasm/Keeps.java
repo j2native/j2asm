@@ -1,5 +1,0 @@
-package luvasm;
-
-/** Leaves every flag as it was: moves, loads, stores, lea, all vector code. */
-public sealed interface Keeps extends Straight, AfterFlags permits Op.Mov64, Op.MovImm, Op.Store64, Op.Mov32, Op.Store32, Op.Lea, Op.Not, Op.Cpuid, Op.Xgetbv,
-	Op.Arith, Op.Scalar, Op.Load, Op.Store, Op.Broadcast, Op.LoadSs, Op.StoreSs, Op.Extract128 {}
