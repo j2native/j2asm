@@ -1,3 +1,5 @@
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg"><img src="assets/logo-light.svg" alt="j2native" width="160"></picture></p>
+
 # j2asm
 
 x86-64 machine code written as a typed Java list. The Java compiler checks the grammar, a verifier checks memory safety before a byte runs, and the result is called like any Java object. No compiler, assembler or native library is involved: Java writes the bytes itself.
