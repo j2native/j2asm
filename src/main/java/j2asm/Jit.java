@@ -30,7 +30,7 @@ public final class Jit implements AutoCloseable {
 	public <C> C link(Fn<C> fn) { return Binding.call(fn, handle(fn)); }
 	/** Also takes Java arrays (MemorySegment.ofArray) without copying. For short functions only: the garbage collector waits while one runs, and for ever if it never ends. */
 	public <C> C linkCritical(Fn<C> fn) { return Binding.call(fn, handle(fn, Linker.Option.critical(true))); }
-	/** Through an interface of yours with primitive types. Its method must match the declaration, or linking fails. In another module than this library it must be public. */
+	/** Through an interface of yours with primitive types. Its method must match the declaration, or linking fails. In another module than this library, or from another class loader, it must be public. */
 	public <I> I link(Fn<?> fn, Class<I> iface) { return Binding.as(fn, handle(fn), iface); }
 	/** linkCritical through an interface of yours. */
 	public <I> I linkCritical(Fn<?> fn, Class<I> iface) { return Binding.as(fn, handle(fn, Linker.Option.critical(true)), iface); }
