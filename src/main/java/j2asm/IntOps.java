@@ -12,6 +12,10 @@ public abstract class IntOps extends MemOps {
 	public static Keeps mov(Dst64 d, int v) { return new Op.Store64(d, new Imm(v)); }
 	public static Keeps mov(Dst32 d, RI32 s) { return new Op.Store32(d, s); }
 	public static Keeps mov(Dst32 d, int v) { return new Op.Store32(d, new Imm(v)); }
+	public static Keeps mov(Dst16 d, RI16 s) { return new Op.Store16(d, s); }
+	public static Keeps mov(Dst16 d, int v) { return new Op.Store16(d, new Imm(v)); }
+	public static Keeps mov(Dst8 d, RI8 s) { return new Op.Store8(d, s); }
+	public static Keeps mov(Dst8 d, int v) { return new Op.Store8(d, new Imm(v)); }
 	/** d = base + disp, in bytes when base is a pointer; leaves the flags alone. */
 	public static Keeps lea(Gpr64 d, Gpr64 base, int disp) { return new Op.Lea(d.reg(), new Addr(base.reg(), null, 1, disp, null)); }
 	/** d = base + index*scale + disp */
@@ -67,6 +71,8 @@ public abstract class IntOps extends MemOps {
 	/** Sign-extends a 32-bit register or int in memory into a 64-bit register. */
 	public static Keeps movsxd(Gpr64 d, R32 s) { return new Op.Movsxd(d.reg(), s); }
 	public static Keeps movsxd(Gpr64 d, Mem32 s) { return new Op.Movsxd(d.reg(), s); }
+	/** Reads one byte or 16 bits and clears the rest of the register, its upper half included. */
+	public static Keeps movzx(R32 d, Narrow m) { return new Op.Movzx(d, m); }
 	/** Compiles only inside on(setter, ...). */
 	public static Uses cmov(Cond c, Gpr64 d, Gpr64 s) { return new Op.Cmov(c, d.reg(), s.reg()); }
 

@@ -48,6 +48,12 @@ final class Emitter {
 		b(opc);
 		modrm(reg, m);
 	}
+	/** mov byte ptr [mem], reg8. Without a REX prefix the numbers 4 to 7 would mean ah, ch, dh and bh, so spl, bpl, sil and dil always carry one. */
+	void storeByte(int reg, Addr m) {
+		if (reg < 4 || reg > 7) { rm(0, false, new int[] { 0x88 }, reg, m); return; }
+		b(0x40 | (m.index() == null ? 0 : m.index().code() >> 3) << 1 | m.base().code() >> 3, 0x88);
+		modrm(reg, m);
+	}
 	void rex(boolean w, int r, int x, int bb) {
 		var v = (w ? 8 : 0) | r << 2 | x << 1 | bb;
 		if (v != 0) b(0x40 | v);

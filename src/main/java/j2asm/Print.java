@@ -35,6 +35,9 @@ final class Print {
 			case Op.ImulM(var d, var m) -> t("imul", d, m);
 			case Op.Vzeroupper z -> "vzeroupper";
 			case Op.Movsxd(var d, var s) -> t("movsxd", d, s);
+			case Op.Movzx(var d, var m) -> t("movzx", d, m);
+			case Op.Store8(var d, var s) -> t("mov", d, s);
+			case Op.Store16(var d, var s) -> t("mov", d, s);
 			case Op.BroadcastX(var d, var s) -> t("vbroadcastss", d, s);
 			case Op.Test(var a, var b) -> t("test", a, b);
 			case Op.Shift(var k, var d, var n) -> t(k.mnemonic, d, n);
@@ -77,6 +80,8 @@ final class Print {
 			case Imm i -> Integer.toString(i.v());
 			case Addr a -> a.text();
 			case Mem64 m -> "qword ptr " + m.addr().text();
+			case Mem8 m -> "byte ptr " + m.addr().text();
+			case Mem16 m -> "word ptr " + m.addr().text();
 			case Mem32 m -> "dword ptr " + m.addr().text();
 			case VMem<?> m -> (wide ? "ymmword ptr " : "xmmword ptr ") + m.addr().text();
 			default -> o.toString();

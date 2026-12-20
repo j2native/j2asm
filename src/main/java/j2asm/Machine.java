@@ -184,6 +184,7 @@ final class Machine {
 			case Op.LoadSs(var d, var m) -> v[d.code()] = lanes(at(m.addr(), 4, false));
 			case Op.StoreSs(var m, var s) -> { var x = get((Reg) s)[0]; at(m.addr(), 4, true).set(JAVA_INT_UNALIGNED, 0, x); }
 			case Op.Extract128(var d, var s, var half) -> v[d.code()] = Arrays.copyOf(Arrays.copyOfRange(get((Reg) s), half * 4, half * 4 + 4), 8);
+			case Op.Movzx _, Op.Store8 _, Op.Store16 _ -> throw Op.noRule(ins);
 			case Op.Group x -> throw new IllegalStateException("a group is lowered first");
 		}
 	}

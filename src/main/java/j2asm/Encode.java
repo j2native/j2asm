@@ -75,6 +75,9 @@ final class Encode {
 			case Op.ImulM(var d, var m) -> e.rm(0, true, o(0x0F, 0xAF), d.code(), m.addr());
 			case Op.Vzeroupper z -> e.b(0xC5, 0xF8, 0x77);
 			case Op.Movsxd(var d, var s) -> { switch (s) { case R32 r -> e.rr(0, true, o(0x63), d.code(), r.code()); case Mem32 m -> e.rm(0, true, o(0x63), d.code(), m.addr()); case Imm i -> throw new AsmError("movsxd takes a register or memory, not a constant"); } }
+			case Op.Movzx(var d, var m) -> e.rm(0, false, o(0x0F, m instanceof Mem8 ? 0xB6 : 0xB7), d.code(), m.addr());
+			case Op.Store8(var d, var s) -> { switch (s) { case Reg8 r -> e.storeByte(r.code(), d.addr()); case Imm i -> { e.rm(0, false, o(0xC6), 0, d.addr()); e.b(i.v()); } } }
+			case Op.Store16(var d, var s) -> { switch (s) { case Reg16 r -> e.rm(0x66, false, o(0x89), r.code(), d.addr()); case Imm i -> { e.rm(0x66, false, o(0xC7), 0, d.addr()); e.b(i.v(), i.v() >> 8); } } }
 			case Op.BroadcastX(var d, var s) -> e.vexRR(1, 2, false, d.wide(), 0x18, d.asReg().code(), 0, s.code());
 			case Op.Test(var a, var b) -> e.rr(0, true, o(0x85), b.code(), a.code());
 			case Op.Shift(var k, var d, var n) -> { e.rr(0, true, o(n == 1 ? 0xD1 : 0xC1), k.ext, d.code()); if (n != 1) e.b(n); }

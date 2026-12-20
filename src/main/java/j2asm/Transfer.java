@@ -166,6 +166,7 @@ final class Transfer {
 			case Op.LoadSs(var d, var m) -> { access(s, m.addr(), 4, false); s.v[d.code()] = true; }
 			case Op.StoreSs(var m, var x) -> { readV(s, (Reg) x); access(s, m.addr(), 4, true); }
 			case Op.Extract128(var d, var x, var half) -> { readV(s, (Reg) x); s.v[d.code()] = true; }
+			case Op.Movzx _, Op.Store8 _, Op.Store16 _ -> throw Op.noRule(ins);
 			case Op.Group g -> throw new IllegalStateException("a group is lowered first");
 		}
 	}

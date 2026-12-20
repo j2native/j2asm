@@ -14,6 +14,8 @@ import j2asm.El.*;
 public final class Asm extends VecOps {
 	private Asm() {}
 	public static final El<F32> f32 = new El<>(4, "float");
+	public static final El<I8> i8 = new El<>(1, "signed char");
+	public static final El<I16> i16 = new El<>(2, "short");
 	public static final El<I32> i32 = new El<>(4, "int");
 	public static final El<F64> f64 = new El<>(8, "double");
 	public static final El<I64> i64 = new El<>(8, "long long");
