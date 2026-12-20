@@ -36,7 +36,7 @@ public final class Managed {
 			switch (p.kind) {
 				case POINTER -> m.pointer(r, i, p.writable ? (MemorySegment) args[i] : ((MemorySegment) args[i]).asReadOnly());
 				case COUNT, INT64 -> m.number(r, (long) args[i]);
-				case FLOAT32 -> { m.v[r] = new int[8]; m.v[r][0] = Float.floatToRawIntBits((float) args[i]); }
+				case FLOAT32 -> { m.part[r] = true; m.v[r] = new int[8]; m.v[r][0] = Float.floatToRawIntBits((float) args[i]); }
 				case NOTHING -> {}
 			}
 		}

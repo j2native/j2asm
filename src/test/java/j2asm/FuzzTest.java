@@ -31,7 +31,7 @@ class FuzzTest {
 		return switch (rnd.nextInt(6)) { case 0 -> test(r(), r()); case 1 -> cmp(number(n, x), small()); case 2 -> sub(r(), small()); default -> cmp(number(n, x), rnd.nextBoolean() ? n : number(n, x)); };
 	}
 	Straight straight(Rw<El.I64> p, Num n, Num x) {
-		return switch (rnd.nextInt(25)) {
+		return switch (rnd.nextInt(29)) {
 			case 0 -> mov(r(), number(n, x)); case 1 -> mov(r(), (long) small()); case 2 -> mov(r(), p); case 3 -> add(r(), small()); case 4 -> add(r(), 8 * small());
 			case 5 -> sub(r(), small()); case 6 -> inc(r()); case 7 -> dec(r()); case 8 -> lea(r(), r(), small()); case 9 -> xor(r(), r());
 			case 10 -> on(setter(n, x), cmov(Cond.of(rnd.nextInt(16)), r(), number(n, x)));
@@ -39,6 +39,7 @@ class FuzzTest {
 			case 15 -> mov(to(p) instanceof Rw<El.I64> q ? qword(q, number(n, x), small()) : null, number(n, x)); case 16 -> add(qword(to(p), small()), 3);
 			case 17 -> mov(qword(to(p), r()), rnd.nextInt(100)); case 18 -> neg(r());
 			case 19, 20 -> mov(r(), edge()); case 21 -> add(r(), r()); case 22 -> sub(r(), r());
+			case 25 -> imul(r(), r(), small()); case 26 -> movsxd(r(), R32.values()[r().code()]); case 27 -> new Op.ImulM(r(), qword(at(p), small())); case 28 -> imul(r(), small());
 			default -> mov(r(), rnd.nextInt(3) == 0 ? qword(at(p), small()) : qword(at(p), number(n, x), rnd.nextInt(3) == 0 ? small() : 0));
 		};
 	}
@@ -46,6 +47,11 @@ class FuzzTest {
 	Int64 guarded;
 	OpenBranch guard(OpenBlock b, Num n, Num x, Label out) {
 		guarded = rnd.nextInt(4) == 0 ? x : r();
+		if (rnd.nextInt(4) == 0) { // limit = n (or x) - step; compare an index with the limit, signed or not
+			var lim = r();
+			b = new OpenBlock(b.label, append(append(b.body, mov(lim, rnd.nextBoolean() ? n : x)), sub(lim, 1 + rnd.nextInt(9))));
+			return b.when(cmp(guarded, lim), pick(List.of(Cond.L, Cond.LE, Cond.G, Cond.GE, Cond.B, Cond.A, Cond.BE, Cond.AE)), out);
+		}
 		var plus = rnd.nextInt(3) == 0 ? 1 + rnd.nextInt(3) : 0;
 		if (plus > 0) { // lea end, [i + plus]; cmp end, n; ja out
 			var end = r();
@@ -76,6 +82,10 @@ class FuzzTest {
 					body.add(guardedUse(p));
 					if (rnd.nextBoolean() && guarded instanceof R64 g) body.add(rnd.nextBoolean() ? inc(g) : add(g, 1 + rnd.nextInt(3)));
 				} else for (var i = rnd.nextInt(3); i > 0; i--) body.add(straight(p, n, x));
+				if (rnd.nextInt(12) == 0) { // through a vector register and back: a pointer must not get through
+					body.add(vmovd(Xmm.XMM0, R32.values()[r().code()]));
+					body.add(rnd.nextBoolean() ? vmovd(R32.values()[r().code()], Xmm.XMM0) : vpextrd(R32.values()[r().code()], Xmm.XMM0, rnd.nextInt(4)));
+				}
 				guarded = null;
 				var b = block(l, body.toArray(Straight[]::new));
 				var last = blocks.size() == labels.size() - 1;

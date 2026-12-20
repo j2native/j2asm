@@ -15,9 +15,10 @@ final class Verifier {
 	final State start = new State();
 	final Map<Label, Integer> index = new HashMap<>();
 	final Map<Long, State> edges = new HashMap<>();              // what flows from block p to block b
-	static final int MOVES = 3;
+	static final int MOVES = 17; // a bound that creeps one step a round (a loop over a constant range) settles after as many rounds as it has steps
 	final List<Map<Long, Integer>> moved = new ArrayList<>();    // how often each bound has weakened at a block; after MOVES it is given up
 	final Map<Integer, Map<Long, Long>> lastJoin = new HashMap<>();
+	State[] ins;                                                 // the state at the entry of each block, once settled (read by ClaimsTest)
 
 	Verifier(Fn<?> fn, List<Reg> regs, Body body) {
 		blocks = body.blocks;
@@ -30,9 +31,15 @@ final class Verifier {
 				case POINTER -> start.g[r.code()] = new To(new Region(i, p.el.size, p.writable), 0);
 				case COUNT -> { start.g[r.code()] = new Sum(sym(i), 0); start.learn(0, sym(i), 0); start.learn(sym(i), 0, -State.MAX); }
 				case INT64 -> start.g[r.code()] = new Sum(sym(i), 0);
-				case FLOAT32 -> start.v[r.code()] = true;
+				case FLOAT32 -> { start.v[r.code()] = true; start.part[r.code()] = true; } // the calling convention defines the lowest lane only
 				case NOTHING -> {}
 			}
+		}
+		for (var c : body.contract) {
+			var pointer = c instanceof Rule.Has h0 ? h0.region().param() : -1;
+			var number = c instanceof Rule.Has h1 ? h1.lenParam() : c instanceof Rule.AtLeast a1 ? a1.param() : -1;
+			if (pointer >= 0 && (pointer >= fn.params.size() || fn.params.get(pointer).kind != Kind.POINTER)) throw new AsmError("the contract names parameter " + (pointer + 1) + " as a buffer, and it is not one of this function's buffers");
+			if (number >= 0 && (number >= fn.params.size() || fn.params.get(number).kind != Kind.COUNT && fn.params.get(number).kind != Kind.INT64)) throw new AsmError("the contract takes a length from parameter " + (number + 1) + ", which is not a number of this function (a count taken from another function's lambda?)");
 		}
 		var lengths = new HashMap<Region, Rule.Has>();
 		for (var c : body.contract) switch (c) {
@@ -52,7 +59,7 @@ final class Verifier {
 		var preds = new ArrayList<Set<Integer>>();
 		for (var b : blocks) preds.add(new LinkedHashSet<>());
 		for (var i = 0; i < blocks.size(); i++) for (var t : blocks.get(i).targets()) preds.get(index.get(t)).add(i);
-		var ins = new State[blocks.size()];
+		ins = new State[blocks.size()];
 		var settled = false;
 		for (var round = 0; round < 200 && !settled; round++) {
 			settled = true;
@@ -109,7 +116,7 @@ final class Verifier {
 		for (var r = 0; r < 16; r++) {
 			var first = in.getFirst().g[r];
 			boolean same = true, sums = true, unset = false, pointer = false;
-			for (var s : in) { same &= s.g[r].equals(first); sums &= s.g[r] instanceof Sum; unset |= s.g[r] instanceof Unset; pointer |= s.g[r].pointer(); out.v[r] &= s.v[r]; }
+			for (var s : in) { same &= s.g[r].equals(first); sums &= s.g[r] instanceof Sum; unset |= s.g[r] instanceof Unset; pointer |= s.g[r].pointer(); out.v[r] &= s.v[r]; out.part[r] |= s.part[r]; }
 			if (same && !(first instanceof Sum n && isPhiOf(n.sym(), b))) out.g[r] = first;
 			else if (sums) { out.g[r] = new Sum(phi(b, r), 0); phis[r] = true; }
 			else out.g[r] = unset ? Val.UNSET : pointer ? Val.MAYBE_POINTER : Val.ANY;

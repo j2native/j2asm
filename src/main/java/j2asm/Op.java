@@ -59,6 +59,70 @@ sealed interface Op extends Line {
 			case Group i -> throw new IllegalStateException("a group is lowered first");
 		};
 	}
+	/**
+	 * The general registers whose VALUE the result of this instruction is computed from (not those that only give an address). Exhaustive: a new
+	 * instruction must say. The verifier and managed mode both use it, so that a result computed from a pointer is marked as possibly a pointer, and
+	 * may not move into a vector register, without each instruction having to remember.
+	 */
+	default List<R64> valueSources() {
+		return switch (this) {
+			case Mov64 i -> i.s instanceof Gpr64 g ? List.of(g.reg()) : List.of();
+			case Mov32 i -> i.s instanceof R32 r ? List.of(wide(r)) : List.of();
+			case MovImm _, Store64 _, Store32 _, AluM64 _, Test _, Load _, Store _, Broadcast _, LoadSs _, StoreSs _, Extract128 _, LoadDq _, StoreDq _, BroadcastI _, ExtractI128 _, MovdOut _, Pextrd _, Vzeroupper _, Arith _, Scalar _, BroadcastX _ -> List.of();
+			case Lea i -> i.a.index() == null ? List.of(i.a.base()) : List.of(i.a.base(), i.a.index());
+			case Not i -> List.of(i.d); case Neg i -> List.of(i.d); case Bump i -> List.of(i.d); case Shift i -> List.of(i.d);
+			case Cpuid _ -> List.of(R64.RAX, R64.RCX); case Xgetbv _ -> List.of(R64.RCX);
+			case Alu64 i -> i.op == Alu.CMP ? List.of() : i.s instanceof Gpr64 g ? List.of(i.d, g.reg()) : List.of(i.d);
+			case Alu32 i -> i.op == Alu.CMP ? List.of() : i.s instanceof R32 r ? List.of(wide(i.d), wide(r)) : List.of(wide(i.d));
+			case Imul i -> List.of(i.d, i.s); case ImulImm i -> List.of(i.s); case ImulM i -> List.of(i.d);
+			case Movsxd i -> i.s instanceof R32 r ? List.of(wide(r)) : List.of();
+			case Cmov i -> List.of(i.d, i.s);
+			case MovdIn i -> List.of(wide(i.s));
+			case Group _ -> throw new IllegalStateException("a group is lowered first");
+		};
+	}
+	static R64 wide(R32 r) { return R64.values()[r.code()]; }
+	/**
+	 * The vector registers read as a WHOLE register (every lane that the width of the instruction reaches). Exhaustive: a new instruction must say.
+	 * A register that only its lowest lane was written to (a float parameter, or a scalar result computed from one) may not be read this way.
+	 */
+	default List<Reg> readsWhole() {
+		return switch (this) {
+			case Arith i -> (i.op == V.VXORPS || i.op == V.VPXOR) && i.a == i.b ? List.of() : i.b instanceof Vec<?> r ? List.of(i.a.asReg(), r.asReg()) : List.of(i.a.asReg());
+			case Store i -> List.of(i.s.asReg()); case StoreDq i -> List.of(i.s.asReg());
+			case Extract128 i -> List.of(i.s); case ExtractI128 i -> List.of(i.s); case Pextrd i -> List.of(i.s);
+			case Mov64 _, MovImm _, Store64 _, Mov32 _, Store32 _, Lea _, Not _, Cpuid _, Xgetbv _, Alu64 _, AluM64 _, Alu32 _, Test _, Neg _, Bump _, Shift _, Imul _, ImulImm _, ImulM _, Cmov _, Movsxd _, Vzeroupper _,
+				Scalar _, Load _, LoadDq _, Broadcast _, BroadcastX _, BroadcastI _, LoadSs _, StoreSs _, MovdIn _, MovdOut _ -> List.of();
+			case Group _ -> throw new IllegalStateException("a group is lowered first");
+		};
+	}
+	/** The vector registers of which only the lowest lane is read. Exhaustive. */
+	default List<Reg> readsLow() {
+		return switch (this) {
+			case Scalar i -> {
+				var out = new ArrayList<Reg>(List.of(i.a));
+				if (i.op.accumulates()) out.add(i.d);
+				if (i.b instanceof Xmm r) out.add(r);
+				yield out;
+			}
+			case StoreSs i -> List.of(i.s); case BroadcastX i -> List.of(i.s); case MovdOut i -> List.of(i.s);
+			case BroadcastI i -> i.s instanceof Xmm r ? List.of(r) : List.of();
+			case Mov64 _, MovImm _, Store64 _, Mov32 _, Store32 _, Lea _, Not _, Cpuid _, Xgetbv _, Alu64 _, AluM64 _, Alu32 _, Test _, Neg _, Bump _, Shift _, Imul _, ImulImm _, ImulM _, Cmov _, Movsxd _, Vzeroupper _,
+				Arith _, Load _, LoadDq _, Broadcast _, LoadSs _, Store _, StoreDq _, Extract128 _, ExtractI128 _, MovdIn _, Pextrd _ -> List.of();
+			case Group _ -> throw new IllegalStateException("a group is lowered first");
+		};
+	}
+	/**
+	 * The vector register whose upper lanes flow into the result unchanged, or null when the instruction writes the whole destination. A scalar float
+	 * instruction writes lane 0 and leaves lanes 1 to 3 as they were in its first source (in the accumulator for the fused ones), so the result is
+	 * only as defined as that source is.
+	 */
+	default Reg upperFrom() {
+		return switch (this) {
+			case Scalar i -> i.op.accumulates() ? i.d : i.a;
+			default -> null;
+		};
+	}
 	/** The CPU feature it needs, or null for the baseline. */
 	default Feature needs() {
 		return switch (this) {

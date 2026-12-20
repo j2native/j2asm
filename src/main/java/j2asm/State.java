@@ -11,6 +11,7 @@ final class State {
 
 	Val[] g = new Val[16];
 	boolean[] v = new boolean[16];
+	boolean[] part = new boolean[16];  // written in its lowest lane only: the lanes above were never written (a float parameter, a scalar result computed from one)
 	int flags;                       // which flags are set on every path to here
 	Val ca = Val.ANY, cb = Val.ANY;  // the two values last compared
 	boolean full;                    // the flags are those of a real compare of ca and cb, not just of a result against zero
@@ -18,10 +19,10 @@ final class State {
 
 	State copy() {
 		var s = new State();
-		s.g = g.clone(); s.v = v.clone(); s.flags = flags; s.ca = ca; s.cb = cb; s.full = full; s.le = new HashMap<>(le);
+		s.g = g.clone(); s.v = v.clone(); s.part = part.clone(); s.flags = flags; s.ca = ca; s.cb = cb; s.full = full; s.le = new HashMap<>(le);
 		return s;
 	}
-	boolean same(State o) { return o != null && Arrays.equals(g, o.g) && Arrays.equals(v, o.v) && flags == o.flags && ca.equals(o.ca) && cb.equals(o.cb) && full == o.full && le.equals(o.le); }
+	boolean same(State o) { return o != null && Arrays.equals(g, o.g) && Arrays.equals(v, o.v) && Arrays.equals(part, o.part) && flags == o.flags && ca.equals(o.ca) && cb.equals(o.cb) && full == o.full && le.equals(o.le); }
 
 	static long key(int x, int y) { return (long) x << 32 | y; }
 	static int left(long key) { return (int) (key >> 32); }
@@ -52,8 +53,15 @@ final class State {
 		var hi = upper(n);
 		return lo != null && hi != null && lo >= 0 && hi <= 2 * MAX;
 	}
+	/** A number that may be negative, but provably lies in a range where adding a small constant cannot wrap: signed comparisons of two such numbers are exact. */
+	boolean bounded(Val x) {
+		if (!(x instanceof Sum n)) return false;
+		var lo = lower(n);
+		var hi = upper(n);
+		return lo != null && hi != null && lo >= -MAX && hi <= 2 * MAX;
+	}
 	/** A sum stays tracked only while it provably cannot wrap. */
-	Val tracked(Val x) { return small(x) ? x : Val.ANY; }
+	Val tracked(Val x) { return bounded(x) ? x : Val.ANY; }
 	Val plus(Val x, long k) {
 		return switch (x) {
 			case Sum n -> tracked(Val.sum(n.sym(), n.k() + k));
@@ -70,13 +78,14 @@ final class State {
 			case Cond.Carry n -> switch (n) { case B, AE -> CF; case BE, A -> CF | ZF; };
 		};
 	}
+	static boolean signed(Cond c) { return c == Cond.L || c == Cond.LE || c == Cond.G || c == Cond.GE; }
 	/** What is known once condition c held after the last compare. */
 	State refined(Cond c) {
 		var s = copy();
 		if (!full && c != Cond.E && c != Cond.NE) return s;
 		// an unsigned "below" against a small number also proves the left side is not negative: the one-compare bounds check
 		if (full && (c == Cond.B || c == Cond.BE) && ca instanceof Sum x && x.k() == 0 && x.sym() != 0 && small(cb)) s.learn(0, x.sym(), 0);
-		else if (!small(ca) || !small(cb)) return s;
+		else if (signed(c) ? !bounded(ca) || !bounded(cb) : !small(ca) || !small(cb)) return s;
 		var a = (Sum) ca;
 		var b = (Sum) cb;
 		if (c == Cond.B || c == Cond.L) s.learn(a.sym(), b.sym(), a.k() - b.k() + 1);

@@ -22,7 +22,8 @@ public abstract class IntOps extends MemOps {
 	public static Keeps not(Gpr64 d) { return new Op.Not(d.reg()); }
 	/** Writes rax, rbx, rcx and rdx; rbx is callee-saved. */
 	public static Keeps cpuid() { return new Op.Cpuid(); }
-	public static Keeps xgetbv() { return new Op.Xgetbv(); }
+	/** Not public: a register number the processor does not have ends the process, and nothing in a verified function could stop it. Only Cpu asks, with 0. */
+	static Keeps xgetbv() { return new Op.Xgetbv(); }
 
 	static SetsAll a(Alu op, Gpr64 d, Src64 s) { return new Op.Alu64(op, d.reg(), s); }
 	static SetsAll a(Alu op, Mem64 d, RI64 s) { return new Op.AluM64(op, d, s); }

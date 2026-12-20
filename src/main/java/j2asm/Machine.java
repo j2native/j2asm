@@ -13,6 +13,8 @@ final class Machine {
 	final MemorySegment[] buffers;
 	int flags, defined;                   // State.CF .. PF: their values, and which of them mean anything
 	Op now;
+	/** A test may pretend the bytes of buffers whose size is not real (counts up to 2^60): the width asked for in, a scratch slice out. */
+	java.util.function.IntFunction<MemorySegment> virtual;
 
 	Machine(int args) { buffers = new MemorySegment[args]; Arrays.fill(from, UNSET); }
 	void number(int r, long x) { g[r] = x; from[r] = NONE; }
@@ -30,6 +32,7 @@ final class Machine {
 	int origin(Src64 s) { return s instanceof Gpr64 r ? from[r.reg().code()] : NONE; }
 	Object result(Kind k) {
 		now = null;
+		if ((k == Kind.INT64 || k == Kind.COUNT) && derived(0)) throw fault("returns a pointer, or a number computed from one");
 		return switch (k) { case INT64, COUNT -> get(R64.RAX); case FLOAT32 -> Float.intBitsToFloat(get((Reg) Xmm.XMM0)[0]); case NOTHING, POINTER -> null; };
 	}
 
@@ -43,14 +46,14 @@ final class Machine {
 		var off = base + index * a.scale() + a.disp() - s.address();
 		if (off < 0 || off > s.byteSize() - width) throw fault("reaches byte " + off + " of argument " + (arg + 1) + ", which has " + s.byteSize());
 		if (store && s.isReadOnly()) throw fault("argument " + (arg + 1) + " is read-only");
-		return s.asSlice(off, width);
+		return virtual == null ? s.asSlice(off, width) : virtual.apply(width);
 	}
 	int[] lanes(MemorySegment s) {
 		var x = new int[8];
 		for (var i = 0; i < s.byteSize() / 4; i++) x[i] = s.get(JAVA_INT_UNALIGNED, i * 4L);
 		return x;
 	}
-	void leaks(int origin) { if (origin >= 0) throw fault("stores a pointer to memory"); }
+	void leaks(boolean pointer) { if (pointer) throw fault("stores a pointer, or a number computed from one, to memory"); }
 
 	boolean holds(Cond c) {
 		if ((State.reads(c) & ~defined) != 0) throw fault("condition " + c.name() + " reads a flag nothing has set");
@@ -75,14 +78,32 @@ final class Machine {
 		return r;
 	}
 
+	final boolean[] taint = new boolean[16];  // computed from a pointer, though no longer a pointer into a buffer
+	final boolean[] part = new boolean[16];   // only the lowest lane of this vector register was ever written (a float parameter, a scalar result computed from one)
+	boolean exact;
+	boolean derived(int r) { return from[r] >= 0 || taint[r]; }
+	boolean derived(Src64 s) { return s instanceof Gpr64 r && derived(r.reg().code()); }
+	/** Every instruction goes through here, as in the verifier: what is computed from a pointer stays marked, and may not move into a vector register. */
 	void step(Op ins) {
+		exact = false;
+		var pointerIn = false;
+		for (var r : ins.valueSources()) pointerIn |= derived(r.code());
+		for (var r : ins.readsWhole()) if (part[r.code()]) throw fault(r.text() + " holds only its lowest lane; the other lanes were never written");
+		var upper = ins.upperFrom(); var partial = upper != null && part[upper.code()];
+		apply(ins);
+		for (var w : ins.writes()) {
+			if (w instanceof Xmm || w instanceof Ymm) { part[w.code()] = partial; if (pointerIn) throw fault("moves a pointer into a vector register"); }
+			else taint[w.code()] = pointerIn && !exact && from[w.code()] < 0;
+		}
+	}
+	void apply(Op ins) {
 		now = ins;
 		switch (ins) {
 			case Op.Mov64(var d, var s) -> { var x = get(s); from[d.code()] = origin(s); g[d.code()] = x; }
 			case Op.MovImm(var d, var x) -> number(d.code(), x);
 			case Op.Mov32(var d, var s) -> number(d.code(), get(s));
-			case Op.Store64(var d, var s) -> { leaks(origin(s)); var x = get(s); at(d.addr(), 8, true).set(JAVA_LONG_UNALIGNED, 0, x); }
-			case Op.Store32(var d, var s) -> { var x = get(s); at(d.addr(), 4, true).set(JAVA_INT_UNALIGNED, 0, (int) x); }
+			case Op.Store64(var d, var s) -> { leaks(derived(s)); var x = get(s); at(d.addr(), 8, true).set(JAVA_LONG_UNALIGNED, 0, x); }
+			case Op.Store32(var d, var s) -> { leaks(s instanceof R32 r && derived(r.code())); var x = get(s); at(d.addr(), 4, true).set(JAVA_INT_UNALIGNED, 0, (int) x); }
 			case Op.Lea(var d, var a) -> {
 				var x = get(a.base()) + a.disp() + (a.index() == null ? 0 : get(a.index()) * a.scale());
 				from[d.code()] = from[a.base().code()];
@@ -92,7 +113,8 @@ final class Machine {
 			case Op.Cpuid c -> throw fault("managed mode has no processor to ask");
 			case Op.Xgetbv x -> throw fault("managed mode has no processor to ask");
 			case Op.Alu64(var op, var d, var s) -> {
-				if ((op == Alu.XOR || op == Alu.SUB) && s instanceof Gpr64 r && r.reg() == d) { number(d.code(), 0); alu(op, 0, 0, 64); break; }
+				if ((op == Alu.XOR || op == Alu.SUB) && s instanceof Gpr64 r && r.reg() == d) { exact = true; number(d.code(), 0); alu(op, 0, 0, 64); break; }
+				if (op == Alu.SUB && from[d.code()] >= 0 && origin(s) == from[d.code()]) exact = true; // the distance between two pointers of one buffer
 				var r = alu(op, get(d), get(s), 64);
 				if (op == Alu.CMP) break;
 				// a pointer plus or minus a number still points into its buffer; anything else is a number
@@ -100,12 +122,12 @@ final class Machine {
 				g[d.code()] = r;
 			}
 			case Op.Alu32(var op, var d, var s) -> {
-				if ((op == Alu.XOR || op == Alu.SUB) && s == d) { number(d.code(), 0); alu(op, 0, 0, 32); break; }
+				if ((op == Alu.XOR || op == Alu.SUB) && s == d) { exact = true; number(d.code(), 0); alu(op, 0, 0, 32); break; }
 				var r = alu(op, get32(d), get(s), 32);
 				if (op != Alu.CMP) number(d.code(), r);
 			}
 			case Op.AluM64(var op, var d, var s) -> {
-				if (op != Alu.CMP) leaks(origin(s));
+				if (op != Alu.CMP) leaks(derived(s));
 				var y = get(s);
 				var m = at(d.addr(), 8, op != Alu.CMP);
 				var r = alu(op, m.get(JAVA_LONG_UNALIGNED, 0), y, 64);

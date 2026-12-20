@@ -88,7 +88,22 @@ final class Transfer {
 		return "; known: " + (out.isEmpty() ? "nothing" : String.join(", ", out));
 	}
 
+	/** Set by a case whose result is an exact number although its sources may be pointers: zeroing, and the distance between two pointers of one buffer. */
+	boolean exact;
+	/** Every instruction goes through here: whatever is computed from a pointer is marked as possibly one, and does not move into a vector register. */
 	void step(State s, Op ins) {
+		exact = false;
+		var pointerIn = false;
+		for (var r : ins.valueSources()) pointerIn |= s.g[r.code()].pointer();
+		for (var r : ins.readsWhole()) if (s.part[r.code()]) err(r.text() + " holds only its lowest lane (a float parameter, or a scalar result computed from one): the other lanes were never written; broadcast or load it first");
+		var upper = ins.upperFrom(); var partial = upper != null && s.part[upper.code()];
+		apply(s, ins);
+		for (var w : ins.writes()) {
+			if (w instanceof Xmm || w instanceof Ymm) { s.part[w.code()] = partial; if (pointerIn) err("a pointer is moved into a vector register, where it is no longer followed"); }
+			else if (pointerIn && !exact && !s.g[w.code()].pointer()) s.g[w.code()] = Val.MAYBE_POINTER;
+		}
+	}
+	void apply(State s, Op ins) {
 		if (errors != null) line = Print.line(ins);
 		switch (ins) {
 			case Op.Mov64(var d, var x) -> s.g[d.code()] = read(s, x);
@@ -104,11 +119,11 @@ final class Transfer {
 				s.g[d.code()] = a.index() != null ? Val.mix(base, read(s, a.index())) : s.plus(base, a.disp());
 			}
 			case Op.Not(var d) -> { var a = read(s, d); s.g[d.code()] = Val.mix(a, a); }
-			case Op.Cpuid c -> { read(s, R64.RAX); read(s, R64.RCX); for (var r : c.writes()) s.g[r.code()] = Val.ANY; }
+			case Op.Cpuid c -> { if (read(s, R64.RCX).pointer()) err("cpuid reads rcx (the sub-leaf), which still holds a pointer: set rcx to 0 first, as in xor(ECX, ECX)"); if (read(s, R64.RAX).pointer()) err("cpuid reads rax (the leaf), which holds a pointer: set rax to the leaf number first"); for (var r : c.writes()) s.g[r.code()] = Val.ANY; } // marked by step if a source was a pointer
 			case Op.Xgetbv x -> { read(s, R64.RCX); for (var r : x.writes()) s.g[r.code()] = Val.ANY; }
 			case Op.Alu64(var op, var d, var x) -> alu64(s, op, d, x);
 			case Op.Alu32(var op, var d, var x) -> {
-				if ((op == Alu.XOR || op == Alu.SUB) && x == d) { s.g[d.code()] = Val.ZERO; s.set(State.ALL, Val.ZERO, Val.ZERO, true); return; }
+				if ((op == Alu.XOR || op == Alu.SUB) && x == d) { exact = true; s.g[d.code()] = Val.ZERO; s.set(State.ALL, Val.ZERO, Val.ZERO, true); return; }
 				var r = Val.mix(read(s, R64.values()[d.code()]), read(s, x));
 				if (op != Alu.CMP) s.g[d.code()] = r;
 				s.set(State.ALL, Val.ANY, Val.ANY, false);
@@ -124,10 +139,10 @@ final class Transfer {
 			case Op.Bump(var d, var by) -> { var r = s.plus(read(s, d), by); s.g[d.code()] = r; s.set(s.flags & State.CF | State.ALL & ~State.CF, r, Val.ZERO, false); }
 			case Op.Shift(var k, var d, var n) -> { var a = read(s, d); s.g[d.code()] = Val.mix(a, a); s.set(State.ALL & ~State.OF | (n == 1 ? State.OF : 0), Val.ANY, Val.ANY, false); }
 			case Op.Imul(var d, var x) -> { s.g[d.code()] = Val.mix(read(s, d), read(s, x)); s.set(State.CF | State.OF, Val.ANY, Val.ANY, false); }
-			case Op.ImulImm(var d, var x, var k) -> { read(s, x); s.g[d.code()] = Val.ANY; s.set(State.CF | State.OF, Val.ANY, Val.ANY, false); }
-			case Op.ImulM(var d, var m) -> { read(s, d); access(s, m.addr(), 8, false); s.g[d.code()] = Val.ANY; s.set(State.CF | State.OF, Val.ANY, Val.ANY, false); }
+			case Op.ImulImm(var d, var x, var k) -> { var a = read(s, x); s.g[d.code()] = Val.mix(a, a); s.set(State.CF | State.OF, Val.ANY, Val.ANY, false); }
+			case Op.ImulM(var d, var m) -> { var a = read(s, d); access(s, m.addr(), 8, false); s.g[d.code()] = Val.mix(a, a); s.set(State.CF | State.OF, Val.ANY, Val.ANY, false); }
 			case Op.Vzeroupper z -> { }
-			case Op.Movsxd(var d, var x) -> { read(s, x); s.g[d.code()] = Val.ANY; }
+			case Op.Movsxd(var d, var x) -> { var a = read(s, x); s.g[d.code()] = Val.mix(a, a); }
 			case Op.BroadcastX(var d, var x) -> { readV(s, (Reg) x); s.v[d.asReg().code()] = true; }
 			case Op.Cmov(var c, var d, var x) -> { needFlags(s, c, "cmov"); var a = read(s, d); var b = read(s, x); s.g[d.code()] = a.equals(b) ? a : a instanceof Unset || b instanceof Unset ? Val.UNSET : Val.mix(a, b); }
 			case Op.Arith(var v, var d, var a, var b) -> {
@@ -144,7 +159,7 @@ final class Transfer {
 			case Op.StoreDq(var m, var x) -> { readV(s, x.asReg()); access(s, m.addr(), x.wide() ? 32 : 16, true); }
 			case Op.BroadcastI(var d, var x) -> { readV(s, x); s.v[d.asReg().code()] = true; }
 			case Op.ExtractI128(var d, var x, var half) -> { readV(s, (Reg) x); s.v[d.code()] = true; }
-			case Op.MovdIn(var d, var x) -> { read(s, x); s.v[d.code()] = true; }
+			case Op.MovdIn(var d, var x) -> { read(s, x); s.v[d.code()] = true; } // a pointer in x is refused by step
 			case Op.MovdOut(var d, var x) -> { readV(s, (Reg) x); s.g[d.code()] = Val.ANY; }
 			case Op.Pextrd(var d, var x, var lane) -> { readV(s, (Reg) x); s.g[d.code()] = Val.ANY; }
 			case Op.Broadcast(var d, var m) -> { access(s, m.addr(), 4, false); s.v[d.asReg().code()] = true; }
@@ -154,13 +169,14 @@ final class Transfer {
 			case Op.Group g -> throw new IllegalStateException("a group is lowered first");
 		}
 	}
+	Val exactNumber() { exact = true; return Val.ANY; }
 	void alu64(State s, Alu op, R64 d, Src64 x) {
-		if ((op == Alu.XOR || op == Alu.SUB) && x instanceof Gpr64 r && r.reg() == d) { s.g[d.code()] = Val.ZERO; s.set(State.ALL, Val.ZERO, Val.ZERO, true); return; }
+		if ((op == Alu.XOR || op == Alu.SUB) && x instanceof Gpr64 r && r.reg() == d) { exact = true; s.g[d.code()] = Val.ZERO; s.set(State.ALL, Val.ZERO, Val.ZERO, true); return; }
 		var a = read(s, d);
 		var b = read(s, x);
 		if (op == Alu.CMP) { s.set(State.ALL, a, b, true); return; }
 		var r = (op == Alu.ADD || op == Alu.SUB) && b instanceof Sum n && n.sym() == 0 ? s.plus(a, op == Alu.ADD ? n.k() : -n.k())
-			: op == Alu.SUB && a instanceof To p && b instanceof To q && p.r().equals(q.r()) ? Val.ANY // the distance between two pointers is a number
+			: op == Alu.SUB && a instanceof To p && b instanceof To q && p.r().equals(q.r()) ? exactNumber() // the distance between two pointers is a number
 			: Val.mix(a, b);
 		s.g[d.code()] = r;
 		s.set(State.ALL, r, Val.ZERO, false);
