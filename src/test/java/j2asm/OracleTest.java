@@ -66,6 +66,7 @@ class OracleTest {
 		for (var i = 0; i < 16; i++) lines.add(new Ctl.Jcc(Cond.of(i), end));
 		lines.add(new Ctl.Jump(end));
 		for (var r : R64.values()) { lines.add(new Ctl.Push(r)); lines.add(new Ctl.Pop(r)); }
+		for (var r : R64.values()) lines.add(new Ctl.Arg(r, 40)); for (var x : Xmm.values()) lines.add(new Ctl.Arg(x, 48));
 		lines.addAll(List.of(new Ctl.Report(40, 3), new Ctl.Bind(end), new Ctl.Vzeroupper(), new Ctl.Ud2(), new Ctl.Return()));
 
 		var em = new Emitter(); var starts = new int[lines.size()];

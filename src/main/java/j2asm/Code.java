@@ -16,16 +16,19 @@ public final class Code {
 		this.abi = abi;
 		var regs = abi.assign(fn.params);
 		body = fn.body(abi, regs);
-		lines = Lower.lines(body, abi, -1);
+		var entry = abi.entry(regs);
+		lines = lines(entry, -1);
 		new Verifier(fn, regs, body).verify();
+		for (var a : entry) if (a.load().needs() != null) needs.add(a.load().needs());
 		for (var l : lines) {
 			if (!(l instanceof Op o)) continue;
 			if (o.needs() != null) needs.add(o.needs());
 			if (!(o instanceof Op.Lea) && o.memory() != null && o.memory().region() == null) raw++;
 		}
 		bytes = encode(lines);
-		hosted = traps() ? encode(Lower.lines(body, abi, abi.trapCell)) : bytes;
+		hosted = traps() ? encode(lines(entry, abi.trapCell(regs.size()))) : bytes;
 	}
+	List<Line> lines(List<Ctl.Arg> entry, int trapCell) { var out = new ArrayList<Line>(entry); out.addAll(Lower.lines(body, abi, trapCell)); return out; }
 	static byte[] encode(List<Line> lines) {
 		var e = new Emitter();
 		for (var l : lines) Encode.line(e, l);

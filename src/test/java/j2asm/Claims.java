@@ -16,7 +16,8 @@ final class Claims {
 	static final int[] IMM = { 0, 1, 2, 3, 4, 7, 8, 9, 16, 17, 32, -1, -2, -8, 127, 128, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE + 1 };
 	static final Cond[] SIGNED = { Cond.L, Cond.LE, Cond.G, Cond.GE }, UNSIGNED = { Cond.B, Cond.BE, Cond.A, Cond.AE };
 	final Random rnd; final Abi abi;
-	Claims(long seed) { rnd = new Random(seed); abi = rnd.nextInt(3) == 0 ? Abi.SYSV : Abi.WIN64; }
+	final boolean many; // five or six parameters: the fifth and sixth sit in r10 and r11 on Windows, where most of the work is done
+	Claims(long seed, boolean many) { rnd = new Random(seed); this.many = many; abi = rnd.nextInt(3) == 0 ? Abi.SYSV : Abi.WIN64; }
 	int i(int n) { return rnd.nextInt(n); }
 	boolean p(int oneIn) { return rnd.nextInt(oneIn) == 0; }
 	long edge() { return EDGE[i(EDGE.length)] + (p(2) ? i(19) - 9 : 0); }
@@ -85,7 +86,7 @@ final class Claims {
 
 	static P<?, ?> buffer(boolean in, boolean small) { return in ? small ? in(i32) : in(i64) : small ? out(i32) : out(i64); }
 	void declare() {
-		var n = 2 + i(3); var hasLen = new ArrayList<Integer>();
+		var n = many ? 5 + i(2) : 2 + i(3); var hasLen = new ArrayList<Integer>();
 		for (var k = 0; k < n; k++) params.add(k == 0 || p(4) ? buffer(p(3), p(2)) : p(3) ? int64() : len());
 		regs = abi.assign(params);
 		for (var k = 0; k < n; k++) {
@@ -102,7 +103,7 @@ final class Claims {
 	}
 	List<Straight> entry() {
 		var s = new ArrayList<Straight>();
-		for (var x : List.of(R64.RAX, R64.R10, R64.R11)) s.add(p(12) ? mov(x, ptrRegs.get(i(ptrRegs.size()))) : p(2) && !ints.isEmpty() ? mov(x, ints.get(i(ints.size()))) : mov(x, p(8) ? edge() : p(2) ? 0L : (long) i(18)));
+		for (var x : List.of(R64.RAX, R64.R10, R64.R11)) if (!many || !regs.contains(x) || p(4)) s.add(p(12) ? mov(x, ptrRegs.get(i(ptrRegs.size()))) : p(2) && !ints.isEmpty() ? mov(x, ints.get(i(ints.size()))) : mov(x, p(8) ? edge() : p(2) ? 0L : (long) i(18)));
 		if (p(2)) s.add(p(3) ? add(w(), imm()) : sub(w(), p(4) ? imm() : 1 + i(9)));
 		if (p(3)) for (var k = 0; k < 4; k++) s.add(vxorps(Ymm.values()[k], Ymm.values()[k], Ymm.values()[k]));
 		return s;
@@ -257,12 +258,12 @@ final class Claims {
 	}
 	String text() { var s = new StringBuilder(); for (var l : Lower.lines(body, abi, -1)) s.append(l instanceof Ctl.Bind b ? b.l() + ":" : "\t" + Print.line(l, Label::toString)).append('\n'); return s.toString(); }
 
-	static long run() {
+	static long run(boolean many) {
 		var seed = Long.getLong("j2asm.seed", 1); var count = Long.getLong("j2asm.claims", 6000); var holes = 0; var maxHoles = 3;
 		try (var arena = Arena.ofConfined()) {
 			var scratch = arena.allocate(64, 8);
 			for (var done = 0L; done++ < count && holes < maxHoles; seed++) {
-				now = seed; var g = new Claims(seed); g.scratch = scratch; g.declare(); if (g.p(4)) g.tangle(); else if (g.p(2)) g.nested(); else g.loops();
+				now = seed; var g = new Claims(seed, many); g.scratch = scratch; g.declare(); if (g.p(4)) g.tangle(); else if (g.p(2)) g.nested(); else g.loops();
 				Lower.lines(g.body, g.abi, -1);
 				var v = new Verifier(g.fn, g.regs, g.body); var ok = true; functions++;
 				try { v.verify(); } catch (AsmError e) { ok = false; if (!e.getMessage().startsWith("not proven safe")) { unsettled++; if (!e.getMessage().contains("did not settle") && !e.getMessage().contains("lost track")) throw e; continue; } }

@@ -24,6 +24,7 @@ class GrammarTest {
 			"block(add(a, 128), mov(R10, a)).ret()", "block(l, add(RAX, n)).when(dec(n), NE, l).orElse(l)", "block(l).when(cmp(RAX, n), B, l).orElse(l)",
 			"block(on(cmp(RAX, RCX), cmov(G, RAX, RCX), mov(RDX, RAX), cmov(B, RDX, RCX))).ret()", "block(l).whenFlags(E, l).orElse(l)",
 			"fn(in(f32), len(), retF32, (p, k) -> code(block(vmovss(XMM0, dword(p, 0))).ret()).given(p.has(k), k.atLeast(1)))",
+			"fn(int64(), int64(), int64(), int64(), int64(), out(i64), retI64, (a, b, c, d, e, f) -> code(block(mov(RAX, qword(f, e))).ret()))",
 			"dot.call(seg, seg, 64L)")) assertTrue(compiles(s), s);
 	}
 	@Test void bad() {
@@ -42,6 +43,7 @@ class GrammarTest {
 			// the back doors
 			"new Ro<F32>(RCX)", "new Block(null, null)", "new Op.Shift(null, RAX, 200)", "new Addr(RCX, null, 1, 0, null)", "new Imm(3)", "new Operand.Read64(null)",
 			// the call
+			"fn(int64(), int64(), int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e, f, g) -> code(block(mov(RAX, a)).ret()))", // seven
 			"dot.call(seg, 64L, seg)", "dot.call(seg, seg)", "(Object) Integer.valueOf(dot.call(seg, seg, 64L))",
 			"fn(in(f32), len(), retF32, (p, k) -> code(block(vmovss(dword(p, 0), XMM0)).ret()))"
 		)) assertFalse(compiles(s), "should not compile: " + s);

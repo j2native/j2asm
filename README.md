@@ -90,7 +90,7 @@ The ideas are not new. Typed Assembly Language (Morrisett and others) gave assem
 
 ## Not there yet
 
-- Functions with more arguments than fit in registers (four on Windows), stack memory, and calls from assembly to other functions.
+- Functions with more than six parameters, stack memory, and calls from assembly to other functions.
 - Loops that move a pointer instead of an index: the verifier follows `add(p, 16)`, but not a pointer that changes round a loop.
 - An index worked out from two others, such as `n - 1 - i` for a reversal: the verifier knows only facts of the shape x + c <= y between two values, and `i + j = n - 1` needs facts about a sum of two values, which it does not keep.
 - Integer vector instructions beyond the ones listed in `j2asm_guide.md`, such as `vpmaxsd`, `vpshufd`, `vpand`; AVX-512, ARM processors, macOS.

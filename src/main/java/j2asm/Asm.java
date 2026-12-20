@@ -44,6 +44,8 @@ public final class Asm extends VecOps {
 	public static <A, JA, B, JB, R> Fn<Call2<JA, JB, R>> fn(P<A, JA> a, P<B, JB> b, Res<R> r, Body2<A, B> body) { return new Fn<>(List.of(a, b), r, x -> body.of(as(x[0]), as(x[1]))); }
 	public static <A, JA, B, JB, C, JC, R> Fn<Call3<JA, JB, JC, R>> fn(P<A, JA> a, P<B, JB> b, P<C, JC> c, Res<R> r, Body3<A, B, C> body) { return new Fn<>(List.of(a, b, c), r, x -> body.of(as(x[0]), as(x[1]), as(x[2]))); }
 	public static <A, JA, B, JB, C, JC, D, JD, R> Fn<Call4<JA, JB, JC, JD, R>> fn(P<A, JA> a, P<B, JB> b, P<C, JC> c, P<D, JD> d, Res<R> r, Body4<A, B, C, D> body) { return new Fn<>(List.of(a, b, c, d), r, x -> body.of(as(x[0]), as(x[1]), as(x[2]), as(x[3]))); }
+	public static <A, JA, B, JB, C, JC, D, JD, E, JE, R> Fn<Call5<JA, JB, JC, JD, JE, R>> fn(P<A, JA> a, P<B, JB> b, P<C, JC> c, P<D, JD> d, P<E, JE> e, Res<R> r, Body5<A, B, C, D, E> body) { return new Fn<>(List.of(a, b, c, d, e), r, x -> body.of(as(x[0]), as(x[1]), as(x[2]), as(x[3]), as(x[4]))); }
+	public static <A, JA, B, JB, C, JC, D, JD, E, JE, F, JF, R> Fn<Call6<JA, JB, JC, JD, JE, JF, R>> fn(P<A, JA> a, P<B, JB> b, P<C, JC> c, P<D, JD> d, P<E, JE> e, P<F, JF> f, Res<R> r, Body6<A, B, C, D, E, F> body) { return new Fn<>(List.of(a, b, c, d, e, f), r, x -> body.of(as(x[0]), as(x[1]), as(x[2]), as(x[3]), as(x[4]), as(x[5]))); }
 
 	// ---- assembly ----
 	/** Check and assemble for this machine's calling convention. */

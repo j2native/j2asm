@@ -11,6 +11,7 @@ final class Encode {
 			case Ctl.Pop p -> { e.rex(false, 0, 0, p.r().code() >> 3); e.b(0x58 + p.r().low()); }
 			case Ctl.Vzeroupper v -> e.b(0xC5, 0xF8, 0x77);
 			case Ctl.Return r -> e.b(0xC3);
+			case Ctl.Arg a -> op(e, a.load());
 			case Ctl.Ud2 u -> e.b(0x0F, 0x0B);
 			case Ctl.Report r -> { e.b(0x4C, 0x8B, 0x9C, 0x24).i32(r.disp()); e.b(0x41, 0xC7, 0x03).i32(r.id()); } // mov r11, [rsp+disp]; mov dword ptr [r11], id
 			case Op o -> op(e, o);

@@ -91,6 +91,8 @@ final class Binding {
 			case 2 -> (Call2<Object, Object, Object>) (a, b) -> { try { return (Object) m.invokeExact(a, b); } catch (Throwable t) { throw sneak(t); } };
 			case 3 -> (Call3<Object, Object, Object, Object>) (a, b, c) -> { try { return (Object) m.invokeExact(a, b, c); } catch (Throwable t) { throw sneak(t); } };
 			case 4 -> (Call4<Object, Object, Object, Object, Object>) (a, b, c, d) -> { try { return (Object) m.invokeExact(a, b, c, d); } catch (Throwable t) { throw sneak(t); } };
+			case 5 -> (Call5<Object, Object, Object, Object, Object, Object>) (a, b, c, d, e) -> { try { return (Object) m.invokeExact(a, b, c, d, e); } catch (Throwable t) { throw sneak(t); } };
+			case 6 -> (Call6<Object, Object, Object, Object, Object, Object, Object>) (a, b, c, d, e, f) -> { try { return (Object) m.invokeExact(a, b, c, d, e, f); } catch (Throwable t) { throw sneak(t); } };
 			default -> throw new AsmError("no call type for " + fn.params.size() + " parameters");
 		};
 	}

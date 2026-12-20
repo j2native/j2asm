@@ -14,6 +14,7 @@ final class Print {
 			case Ctl.Pop p -> t("pop", p.r());
 			case Ctl.Vzeroupper v -> "vzeroupper";
 			case Ctl.Return r -> "ret";
+			case Ctl.Arg a -> op(a.load());
 			case Ctl.Ud2 u -> "ud2";
 			case Ctl.Report r -> "{disp32} mov r11, qword ptr [rsp+" + r.disp() + "]\n\tmov dword ptr [r11], " + r.id();
 			case Op o -> op(o);
