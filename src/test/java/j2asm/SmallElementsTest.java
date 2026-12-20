@@ -2,6 +2,7 @@ package j2asm;
 
 import java.lang.foreign.*;
 import java.util.*;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import static java.lang.foreign.ValueLayout.*;
 import static j2asm.Asm.*;
@@ -82,6 +83,33 @@ class SmallElementsTest {
 				b.fill((byte) 0); jit.link(f).call(b);
 				assertEquals(0x8800, b.get(JAVA_SHORT_UNALIGNED, 0) & 0xffff, r.text());
 			}
+		}
+	}
+	static void accepted(Fn<?> f) { for (var abi : Abi.values()) asm(f, abi); }
+	/** The low part of a register is that register: a movzx into it overwrites the argument there, and a store of its lowest byte reads whatever is in it. rdx holds the second argument on Windows and the third on Linux. */
+	@Test void lowPartsOfAnArgumentsRegister() {
+		for (var lost : List.<Function<Ro<El.I8>, Straight>>of(p -> movzx(EDX, byte_(p, 0)), p -> movzx(EDX, word(p, 0)))) {
+			Fn<?> f = fn(in(i8), int64(), int64(), retI64, (p, a, b) -> code(block(lost.apply(p), mov(RAX, a), add(RAX, b)).ret()).given(p.has(2)));
+			refused("reads argument 2, but on Windows that lives in rdx", f); refused("reads argument 3, but on Linux that lives in rdx", f);
+			accepted(fn(in(i8), int64(), int64(), retI64, (p, a, b) -> code(block(mov(RAX, a), add(RAX, b), lost.apply(p), add(RAX, RDX)).ret()).given(p.has(2))));
+		}
+		for (var store : List.<Function<Rw<El.I8>, Straight>>of(p -> mov(byte_(p, 0), DL), p -> mov(word(p, 0), DX), p -> vmovq(XMM0, RDX))) {
+			Fn<?> f = fn(out(i8), int64(), int64(), retVoid, (p, a, b) -> code(block(store.apply(p)).ret()).given(p.has(2)));
+			refused("reads rdx by that name, and on Windows argument 2 is in it", f); refused("reads rdx by that name, and on Linux argument 3 is in it", f);
+			accepted(fn(out(i8), int64(), int64(), retVoid, (p, a, b) -> code(block(mov(RDX, 5L), store.apply(p)).ret()).given(p.has(2))));
+		}
+		refused("reads argument 2, but on Windows that lives in rdx", fn(in(i8), int64(), retI64, (p, a) -> code(block(vmovq(XMM0, qword(p, 0)), vmovq(RDX, XMM0), mov(RAX, a)).ret()).given(p.has(8))));
+		refused("reads rcx by that name", fn(out(i8), len(), retVoid, (p, n) -> code(block(mov(byte_(p, 0), CL)).ret()).given(p.has(1)))); // the pointer itself on Windows
+		// vector registers: a float is in xmm1 on Windows, and the first one is in xmm0 on Linux
+		refused("reads argument 2, but on Windows that lives in xmm1", fn(out(i8), float32(), retVoid, (p, k) -> code(block(vpmovzxbd(XMM1, dword(p, 0)), vmovss(dword(p, 0), k)).ret()).given(p.has(4))));
+		refused("reads xmm1 by that name, and on Windows argument 2 is in it", fn(out(i8), float32(), retVoid, (p, k) -> code(block(vpbroadcastb(YMM4, XMM1), vmovdqu(ymmword(p, 0), YMM4)).ret()).given(p.has(32))));
+		Fn<Call3<MemorySegment, Long, Long, Long>> right = fn(out(i8), int64(), int64(), retI64, (p, a, b) -> code(block(
+			mov(RAX, a), mov(byte_(p, 0), AL), mov(RAX, b), mov(word(p, 1), AX), movzx(EDX, word(p, 0)), mov(byte_(p, 3), DL), mov(RAX, RDX)).ret()).given(p.has(4)));
+		try (var jit = new Jit(); var arena = Arena.ofConfined()) {
+			for (var f : List.of(jit.link(right), Managed.link(right, 100, Abi.WIN64), Managed.link(right, 100, Abi.SYSV))) {
+				var s = arena.allocate(4); assertEquals(0x7711L, f.call(s, 0xABCD11L, 0xEF6677L)); assertArrayEquals(new byte[] { 0x11, 0x77, 0x66, 0x11 }, s.toArray(JAVA_BYTE));
+			}
+			for (var abi : Abi.values()) assertTrue(assertThrows(AsmFault.class, () -> Managed.link(fn(out(i8), int64(), int64(), retVoid, (p, a, b) -> code(block(mov(byte_(p, 0), DL)).ret()).given(p.has(1))), 100, abi).call(arena.allocate(1), 1L, 2L)).getMessage().contains("by that name"));
 		}
 	}
 	/** An access counts with its own width, not with the width of an element or of a register. */
