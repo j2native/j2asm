@@ -109,6 +109,8 @@ class OracleTest {
 		var to = Math.min(starts[k] + 12, Math.min(want.length, got.length));
 		fail(Print.line(lines.get(k)) + "\n clang  " + HexFormat.of().formatHex(want, starts[k], to) + "\n j2asm " + HexFormat.of().formatHex(got, starts[k], to));
 	}
+	/** The C compiler there is, clang before gcc, or null. */
+	static String cc(Path dir) { for (var c : List.of("clang", "gcc")) if (run(dir, c, "--version") == 0) return c; return null; }
 	static int run(Path dir, String... cmd) {
 		try { return new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true).redirectOutput(dir.resolve("log.txt").toFile()).start().waitFor(); }
 		catch (Exception e) { return -1; }

@@ -77,8 +77,8 @@ class PixelRowTest {
 		var dir = Files.createTempDirectory("j2asm"); var files = new NativeFiles(Abi.host()).function("pixel_row", "pixelRow", PixelRow.row());
 		Files.writeString(dir.resolve("pixel_row.s"), files.asm()); Files.writeString(dir.resolve("pixel_row.h"), files.header());
 		try (var c = PixelRowTest.class.getResourceAsStream("pixel_row_check.c")) { Files.copy(c, dir.resolve("check.c")); }
-		assumeTrue(OracleTest.run(dir, "clang", "--version") == 0, "no clang");
-		assertEquals(0, OracleTest.run(dir, "clang", "-O1", "-Wall", "-Werror", "check.c", "pixel_row.s", "-o", "check.exe"), () -> OracleTest.log(dir));
+		var cc = OracleTest.cc(dir); assumeTrue(cc != null, "no C compiler");
+		assertEquals(0, OracleTest.run(dir, cc, "-O1", "-Wall", "-Werror", "check.c", "pixel_row.s", "-o", "check.exe"), () -> OracleTest.log(dir));
 		assertEquals(0, OracleTest.run(dir, dir.resolve("check.exe").toString()), () -> OracleTest.log(dir));
 	}
 }

@@ -159,7 +159,7 @@ class ManyParametersTest {
 			fn(int64(), int64(), int64(), int64(), float32(), retI64, (a, b, c, d, k) -> code(block(mov(R10, a), mov(RAX, R10)).ret())),
 			fn(int64(), int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e, g) -> code(block(mov(RBX, g), mov(RAX, RBX)).ret()).saving(RBX)))) for (var abi : Abi.values()) asm(f, abi);
 	}
-	/** A C program, compiled by clang, calls the assembler file through its header. Skipped when clang is not on PATH. */
+	/** A C program, compiled by clang or gcc, calls the assembler file through its header. Skipped when neither is on PATH. */
 	@Test void calledFromC() throws Exception {
 		var dir = Files.createTempDirectory("j2asm");
 		Fn<?> weigh = fn(int64(), int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e, f) -> code(block(mov(RBX, e), imul(RBX, RBX, 5), imul(RAX, f, 6), add(RAX, RBX), add(RAX, a), sub(RAX, d)).ret()).saving(RBX));
@@ -168,8 +168,8 @@ class ManyParametersTest {
 		Files.writeString(dir.resolve("f.s"), files.asm()); Files.writeString(dir.resolve("f.h"), files.header());
 		Files.writeString(dir.resolve("m.c"), String.join("\n", "#include <stdio.h>", "#include \"f.h\"", "int main(void) {", "float a[11], o[12]; for (int i = 0; i < 11; i++) a[i] = i; o[11] = -1;", "sum_of_four(a, a, a, a, o, 11);",
 			"int ok = weigh(1, 2, 3, 4, 50, 700) == 4447 && mixed(a + 3, 2, 3, 4, 10.5f, 0.25f) == 13.25f && o[11] == -1; for (int i = 0; i < 11; i++) ok &= o[i] == 4 * i;", "puts(ok ? \"right\" : \"wrong\"); return ok ? 0 : 1; }"));
-		assumeTrue(OracleTest.run(dir, "clang", "--version") == 0, "no clang");
-		assertEquals(0, OracleTest.run(dir, "clang", "-O1", "-mavx", "m.c", "f.s", "-o", "m.exe"), () -> OracleTest.log(dir));
+		var cc = OracleTest.cc(dir); assumeTrue(cc != null, "no C compiler");
+		assertEquals(0, OracleTest.run(dir, cc, "-O1", "-mavx", "m.c", "f.s", "-o", "m.exe"), () -> OracleTest.log(dir));
 		assertEquals(0, OracleTest.run(dir, dir.resolve("m.exe").toString()), () -> OracleTest.log(dir));
 	}
 }

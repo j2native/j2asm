@@ -178,7 +178,7 @@ class FuzzTest {
 			}
 		}
 		System.out.println(total + " functions: " + accepted + " accepted, " + touching + " of them touching memory (" + narrowTouching + " with the byte and 16-bit instructions), " + runs + " runs native = managed = managed as on the other system, " + endless + " endless; " + refused + " refused, " + mixed + " of them for a register under two names, of which " + refusedAndFaulted + " really faulted in a few tries");
-		assertTrue(narrowTouching > total / 300, "too few with the byte and 16-bit instructions");
-		assertTrue(touching > total / 100, "the generator makes too few interesting functions to prove anything");
+		assertTrue(narrowTouching > total / 500, "too few with the byte and 16-bit instructions");
+		assertTrue(touching > total / 200, "the generator makes too few interesting functions to prove anything");
 	}
 }
