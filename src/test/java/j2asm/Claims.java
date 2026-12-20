@@ -185,7 +185,7 @@ final class Claims {
 	static boolean le(long x, long c, long y) { var s = x + c; if (((x ^ s) & (c ^ s)) < 0) return c < 0; return s <= y; }
 	void check(State s, String at, boolean leaks) {
 		point++;
-		if (twin) for (var x : suspects) if (x.point == point && (x.lane < 0 ? m.g[x.reg] == x.value : m.v[x.reg] != null && m.v[x.reg][x.lane] == x.value)) same.add(x);
+		if (twin) for (var x : suspects.values()) if (x.point == point && (x.lane < 0 ? m.g[x.reg] == x.value : m.v[x.reg] != null && m.v[x.reg][x.lane] == x.value)) same.add(x);
 		for (var r = 0; r < 16; r++) {
 			var written = m.from[r] != Machine.UNSET;
 			switch (s.g[r]) {
@@ -202,10 +202,9 @@ final class Claims {
 	}
 	/** A value that lies where an address could, though the verifier calls its register a plain number. Any number may lie there by chance, so it only becomes a leak when it moves with the buffers. */
 	record Suspect(long point, int reg, int lane, long value, String kind, String text) {}
-	final List<Suspect> suspects = new ArrayList<>(); final Set<Suspect> same = new HashSet<>(); boolean twin; long point;
+	final Map<List<Long>, Suspect> suspects = new LinkedHashMap<>(); final Set<Suspect> same = new HashSet<>(); boolean twin, lucky; long point;
 	void suspect(int reg, int lane, long value, String as, String text) {
-		if (twin || suspects.size() >= 64 || suspects.stream().anyMatch(x -> x.reg == reg && x.lane == lane && x.value == value)) return;
-		suspects.add(new Suspect(point, reg, lane, value, (m.now == null ? "entry" : m.now.getClass().getSimpleName()) + " -> " + as, text));
+		if (!twin) suspects.putIfAbsent(List.of((long) reg, (long) lane, value), new Suspect(point, reg, lane, value, (m.now == null ? "entry" : m.now.getClass().getSimpleName()) + " -> " + as, text));
 	}
 	void half(String at) {
 		for (var b : m.buffers) if (b != null && b.byteSize() < 1L << 40) for (var r = 0; r < 4; r++) if (m.v[r] != null) for (var k = 0; k < 8; k++) if (m.v[r][k] == (int) b.address()) suspect(r, k, m.v[r][k], "vector", at);
@@ -213,14 +212,17 @@ final class Claims {
 	void leak(int r, String at, String as) {
 		for (var b : m.buffers) if (b != null && b.byteSize() < 1L << 40 && (m.g[r] >= b.address() - (1L << 33) && m.g[r] <= b.address() + b.byteSize() + (1L << 33) || m.g[r] == (int) b.address() || m.g[r] == (b.address() & 0xffffffffL)))
 			suspect(r, -1, m.g[r], as, at + " r" + r + "=" + m.g[r] + " buffer at " + b.address() + "+" + b.byteSize());
+		for (var b : m.buffers) for (var c : m.buffers) if (b != null && c != null && b != c && m.g[r] - b.address() + c.address() < 1L << 33 && m.g[r] - b.address() + c.address() > -1L << 33) suspect(r, -1, m.g[r], as, at + " r" + r + "=" + m.g[r] + ", about the distance of two buffers");
 	}
+	/** After one of these the verifier's state says nothing more about pointers. The function is refused, and the verifier goes on only to find what else is wrong with it. */
+	static boolean lost(String error) { return error.contains("pointer is ") || error.contains("is read before anything was written to it"); }
 	/** One run; if something in it looked like an address, the same run once more, with the same arguments and contents and every buffer elsewhere. */
 	boolean run(Verifier v, boolean ok) {
 		var again = rnd.nextLong(); rnd.setSeed(again); suspects.clear(); same.clear(); twin = false;
 		var ran = once(v, ok);
 		if (suspects.isEmpty()) return ran;
-		twin = true; rnd.setSeed(again); once(v, ok); twin = false; chance += same.size();
-		for (var x : suspects) if (!same.contains(x)) { leaksSeen++; if (leakKinds.merge(x.kind, 1, Integer::sum) == 1) { if (!trail.isEmpty()) System.out.println(trail); System.out.println("seed " + now + " LEAK by " + x.kind + ": " + x.text); } }
+		twin = true; rnd.setSeed(again); once(v, ok); twin = false; lucky |= !same.isEmpty();
+		for (var x : suspects.values()) if (!same.contains(x)) { leaksSeen++; if (leakKinds.merge(x.kind, 1, Integer::sum) == 1) { if (!trail.isEmpty()) System.out.println(trail); System.out.println("seed " + now + " LEAK by " + x.kind + ": " + x.text); } }
 		return ran;
 	}
 	long input(Kind k) {
@@ -228,6 +230,8 @@ final class Claims {
 		return p(3) ? edge() : p(10) ? rnd.nextLong() : i(30) - 6;
 	}
 	static final long[] BASE = { 0x1F3579BCE000L, 0x3A86421FD000L, 0x5C13D9A7B000L, 0x7B3E5A1C9000L, 0x6D0C2B1FE000L, 0x2C4D6E8FA000L };
+	/** How far each buffer moves for the second run: a distance of its own, with low bits of its own, and none passes another one. */
+	static final long[] MOVE = { 0x20012345679L, 0x1A3B5C7D8E3L, 0x23456789ABDL, 0x17F3D5B9A45L, 0x1E2D3C4B5A7L, 0x25A5C3E1F0BL };
 	MemorySegment scratch;
 	MemorySegment bytes(int width) { for (var k = 0; k < width; k += 4) scratch.set(ValueLayout.JAVA_INT, k, p(3) ? IMM[i(IMM.length)] : i(12)); return scratch.asSlice(0, width); }
 	boolean once(Verifier v, boolean ok) {
@@ -239,7 +243,7 @@ final class Claims {
 		env = new long[100 + 16 * (body.blocks.size() + 1)]; known = new boolean[env.length];
 		for (var c : given) if (c instanceof Rule.Has h) {
 			var q = h.region(); var n = h.lenParam() < 0 ? h.count() : args[h.lenParam()]; if (n > (1L << 62) / q.elem()) return false;
-			var s = MemorySegment.ofAddress(BASE[q.param()] + 64L * i(1000) + (twin ? 0x20012345000L : 0)).reinterpret(Math.max(n, 0) * q.elem());
+			var s = MemorySegment.ofAddress(BASE[q.param()] + 64L * i(1000) + (twin ? MOVE[q.param()] : 0)).reinterpret(Math.max(n, 0) * q.elem());
 			m.pointer(regs.get(q.param()).code(), q.param(), q.writable() ? s : s.asReadOnly());
 		}
 		for (var k = 0; k < args.length; k++) if (params.get(k).kind != Kind.POINTER) { m.number(regs.get(k).code(), args[k]); env[Verifier.sym(k)] = args[k]; known[Verifier.sym(k)] = true; }
@@ -258,7 +262,7 @@ final class Claims {
 					var before = errors.size(); t.step(s, op);
 					if (ok && errors.size() > 0) throw new Hole("accepted, but flagged on the second pass: " + errors);
 					try { m.step(op); } catch (AsmFault f) { faults++; if (errors.size() == before) throw new Hole("NOT FLAGGED: " + f.getMessage()); flagged++; return true; }
-					if (errors.size() > before && errors.getLast().contains("pointer is ")) leaks = false;
+					if (errors.subList(before, errors.size()).stream().anyMatch(Claims::lost)) leaks = false;
 					if (System.getProperty("show") != null) trail += Print.line(op) + "   rax=" + m.g[0] + " rdx=" + m.g[2] + " r10=" + m.g[10] + " r11=" + m.g[11] + "   says rdx " + s.g[2] + " r10 " + s.g[10] + "\n";
 					check(s, "after " + Print.line(op) + " in " + blk.label, leaks);
 				}
@@ -280,7 +284,7 @@ final class Claims {
 	String text() { var s = new StringBuilder(); for (var l : Lower.lines(body, abi, -1)) s.append(l instanceof Ctl.Bind b ? b.l() + ":" : "\t" + Print.line(l, Label::toString)).append('\n'); return s.toString(); }
 
 	static long run(boolean many) {
-		leaksSeen = 0; leakKinds.clear(); // each kind of function answers for itself
+		leaksSeen = chance = 0; leakKinds.clear(); // each kind of function answers for itself
 		var seed = Long.getLong("j2asm.seed", 1); var count = Long.getLong("j2asm.claims", 10000); var holes = 0; var maxHoles = 3;
 		try (var arena = Arena.ofConfined()) {
 			var scratch = arena.allocate(64, 8);
@@ -290,11 +294,11 @@ final class Claims {
 				var v = new Verifier(g.fn, g.regs, g.body); var ok = true; functions++;
 				try { v.verify(); } catch (AsmError e) { ok = false; if (!e.getMessage().startsWith("not proven safe")) { unsettled++; if (!e.getMessage().contains("did not settle") && !e.getMessage().contains("lost track")) throw e; continue; } }
 				if (ok) { accepted++; if (g.body.blocks.stream().flatMap(b -> b.body.stream()).anyMatch(o -> o.memory() != null && !(o instanceof Op.Lea))) acceptedTouching++; }
-				try { for (var k = 0; k < (ok ? 24 : 5); k++) g.run(v, ok); }
+				try { for (var k = 0; k < (ok ? 24 : 5); k++) g.run(v, ok); if (g.lucky) chance++; }
 				catch (Hole h) { holes++; System.out.println("HOLE seed " + seed + " accepted=" + ok + ": " + h.getMessage() + "\n" + g.text()); }
 			}
 		}
-		System.out.printf("next seed %d: %,d functions (%,d accepted, %,d of them with memory, %,d not settled), %,d runs, %,d instructions; checked %,d facts (%,d about loop registers) and %,d sums; %,d faults, %,d of them flagged; holes %d; pointer taken for a number %,d %s, numbers that only looked like one %,d%n", seed, functions, accepted, acceptedTouching, unsettled, runs, steps, facts, phiFacts, sums, faults, flagged, holes, leaksSeen, leakKinds, chance);
+		System.out.printf("next seed %d: %,d functions (%,d accepted, %,d of them with memory, %,d not settled), %,d runs, %,d instructions; checked %,d facts (%,d about loop registers) and %,d sums; %,d faults, %,d of them flagged; holes %d; pointer taken for a number %,d %s, functions with a number that only looked like one %,d%n", seed, functions, accepted, acceptedTouching, unsettled, runs, steps, facts, phiFacts, sums, faults, flagged, holes, leaksSeen, leakKinds, chance);
 		return holes;
 	}
 }
