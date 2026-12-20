@@ -1,0 +1,272 @@
+== 01
+return fn(in(i64), len(), retI64, (a, n) -> {
+    var loop = new Label("loop"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(EAX, EAX), xor(R10D, R10D)).jmp(loop),
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),
+        block(body, add(RAX, qword(a, R10)), inc(R10)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n));
+});
+== 02
+return fn(in(i64), out(i64), len(), retVoid, (a, o, n) -> {
+    var loop = new Label("loop"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(R10D, R10D)).jmp(loop),
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),
+        block(body, mov(R11, qword(a, R10)), mov(qword(o, R10), R11), inc(R10)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n), o.has(n));
+});
+== 03
+return fn(out(i64), len(), int64(), retVoid, (a, n, v) -> {
+    var loop = new Label("loop"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(R10D, R10D)).jmp(loop),
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),
+        block(body, mov(qword(a, R10), v), inc(R10)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n));
+});
+== 04
+return fn(in(i64), len(), retI64, (a, n) -> {
+    var init = new Label("init"); var loop = new Label("loop"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(EAX, EAX), xor(R10D, R10D)).when(cmp(R10, n), AE, done).orElse(init),
+        block(init, mov(RAX, qword(a, R10)), inc(R10)).jmp(loop),
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),
+        block(body, mov(R11, qword(a, R10)), on(cmp(RAX, R11), cmov(L, RAX, R11)), inc(R10)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n));
+});
+== 05
+return fn(in(i64), len(), int64(), retI64, (a, n, t) -> {
+    var loop = new Label("loop"); var body = new Label("body"); var hit = new Label("hit"); var done = new Label("done");
+    return code(
+        block(xor(EAX, EAX), xor(R10D, R10D)).jmp(loop),
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),
+        block(body, mov(R11, qword(a, R10)), inc(R10)).when(cmp(t, R11), L, hit).orElse(loop),
+        block(hit, inc(RAX)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n));
+});
+== 06
+return fn(in(i64), in(i64), len(), retI64, (a, b, n) -> {
+    var loop = new Label("loop"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(EAX, EAX), xor(R10D, R10D)).jmp(loop),
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),
+        block(body, mov(R11, qword(a, R10)), imul(R11, qword(b, R10)), add(RAX, R11), inc(R10)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n), b.has(n));
+});
+== 07
+return fn(out(i64), len(), retVoid, (a, n) -> {
+    var loop = new Label("loop"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(R10D, R10D)).jmp(loop),
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),
+        block(body, mov(R11, qword(a, R10)), sar(R11, 3), mov(qword(a, R10), R11), inc(R10)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n));
+});
+== 08
+return fn(in(i64), out(i64), len(), retVoid, (a, o, n) -> {
+    var loop = new Label("loop"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(EAX, EAX), xor(R10D, R10D)).jmp(loop),
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),
+        block(body, add(RAX, qword(a, R10)), mov(qword(o, R10), RAX), inc(R10)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n), o.has(n));
+});
+== 09
+return fn(in(i64), len(), retI64, (a, n) -> {
+    var loop = new Label("loop"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(mov(RAX, 1), xor(R10D, R10D)).jmp(loop),
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),
+        block(body, imul(RAX, qword(a, R10)), inc(R10)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n));
+});
+== 10
+return fn(float32(), in(f32), out(f32), len(), retVoid, (k, a, o, n) -> {
+    var loop = new Label("loop"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(R10D, R10D)).jmp(loop),
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),
+        block(body, movss(XMM2, dword(a, R10)), addss(XMM2, k), movss(dword(o, R10), XMM2), inc(R10)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n), o.has(n));
+});
+== 11
+return fn(int64(), retI64, (x) -> code(
+    block(mov(RAX, x), mov(R10, x), neg(R10), on(cmp(RAX, R10), cmov(L, RAX, R10))).ret()
+));
+== 12
+return fn(int64(), int64(), retI64, (x, y) -> code(
+    block(mov(RAX, x), on(cmp(y, RAX), cmov(L, RAX, y))).ret()
+));
+== 13
+return fn(int64(), int64(), int64(), retI64, (x, lo, hi) -> code(
+    block(mov(RAX, x), on(cmp(hi, RAX), cmov(L, RAX, hi)), on(cmp(RAX, lo), cmov(L, RAX, lo))).ret()
+));
+== 14
+return fn(int64(), retI64, (x) -> {
+    var chk = new Label("chk"); var yes = new Label("yes"); var no = new Label("no");
+    return code(
+        block(xor(EAX, EAX)).when(cmp(RAX, x), L, chk).orElse(no),
+        block(chk, mov(R10, x), dec(R10), and(R10, x)).when(cmp(R10, RAX), E, yes).orElse(no),
+        block(yes, mov(RAX, 1)).ret(),
+        block(no).ret()
+    );
+});
+== 15
+return fn(int64(), int64(), retI64, (a, b) -> code(
+    block(mov(R10, 1), xor(EAX, EAX), on(cmp(a, b), cmov(B, RAX, R10))).ret()
+));
+== 16
+return fn(in(i64), int64(), len(), retI64, (a, i, n) -> {
+    var done = new Label("done"); var ok = new Label("ok");
+    return code(
+        block(mov(RAX, -1)).when(cmp(i, n), AE, done).orElse(ok),
+        block(ok, mov(RAX, qword(a, i))).ret(),
+        block(done).ret()
+    ).given(a.has(n));
+});
+== 17
+return fn(int64(), retI64, (x) -> code(
+    block(mov(RAX, x), add(RAX, RAX), mov(R10, x), shl(R10, 3), add(RAX, R10)).ret()
+));
+== 18
+return fn(in(f32), in(f32), out(f32), len(), retVoid, (a, b, o, n) -> {
+    var vloop = new Label("vloop"); var vbody = new Label("vbody"); var tail = new Label("tail"); var tbody = new Label("tbody"); var done = new Label("done");
+    return code(
+        block(xor(R10D, R10D), mov(R11, n), sub(R11, 8)).jmp(vloop),
+        block(vloop).when(cmp(R11, R10), L, tail).orElse(vbody),
+        block(vbody, vmovups(YMM0, ymmword(a, R10)), vaddps(YMM0, YMM0, ymmword(b, R10)), vmovups(ymmword(o, R10), YMM0), add(R10, 8)).jmp(vloop),
+        block(tail).when(cmp(R10, n), AE, done).orElse(tbody),
+        block(tbody, vmovss(XMM0, dword(a, R10)), vaddss(XMM0, XMM0, dword(b, R10)), vmovss(dword(o, R10), XMM0), inc(R10)).jmp(tail),
+        block(done, vzeroupper()).ret()
+    ).given(a.has(n), b.has(n), o.has(n));
+});
+== 19
+return fn(float32(), in(f32), out(f32), len(), retVoid, (k, a, o, n) -> {
+    var vloop = new Label("vloop"); var vbody = new Label("vbody"); var tail = new Label("tail"); var tbody = new Label("tbody"); var done = new Label("done");
+    return code(
+        block(xor(R10D, R10D), mov(R11, n), sub(R11, 8), vbroadcastss(YMM1, k)).jmp(vloop),
+        block(vloop).when(cmp(R11, R10), L, tail).orElse(vbody),
+        block(vbody, vmulps(YMM2, YMM1, ymmword(a, R10)), vmovups(ymmword(o, R10), YMM2), add(R10, 8)).jmp(vloop),
+        block(tail).when(cmp(R10, n), AE, done).orElse(tbody),
+        block(tbody, vmovss(XMM2, dword(a, R10)), vmulss(XMM2, XMM1, XMM2), vmovss(dword(o, R10), XMM2), inc(R10)).jmp(tail),
+        block(done, vzeroupper()).ret()
+    ).given(a.has(n), o.has(n));
+});
+== 20
+return fn(in(f32), len(), retF32, (a, n) -> {
+    var vloop = new Label("vloop"); var vbody = new Label("vbody"); var reduce = new Label("reduce"); var tail = new Label("tail"); var tbody = new Label("tbody"); var done = new Label("done");
+    return code(
+        block(vxorps(YMM0, YMM0, YMM0), xor(R10D, R10D), mov(R11, n), sub(R11, 8)).jmp(vloop),
+        block(vloop).when(cmp(R11, R10), L, reduce).orElse(vbody),
+        block(vbody, vaddps(YMM0, YMM0, ymmword(a, R10)), add(R10, 8)).jmp(vloop),
+        block(reduce, vextractf128(XMM1, YMM0, 1), vaddps(XMM0, XMM0, XMM1), vhaddps(XMM0, XMM0, XMM0), vhaddps(XMM0, XMM0, XMM0)).jmp(tail),
+        block(tail).when(cmp(R10, n), AE, done).orElse(tbody),
+        block(tbody, vaddss(XMM0, XMM0, dword(a, R10)), inc(R10)).jmp(tail),
+        block(done, vzeroupper()).ret()
+    ).given(a.has(n));
+});
+== 21
+return fn(in(f32), len(), retF32, (a, n) -> {
+    var vloop = new Label("vloop"); var vbody = new Label("vbody"); var reduce = new Label("reduce"); var tail = new Label("tail"); var tbody = new Label("tbody"); var done = new Label("done");
+    return code(
+        block(vxorps(YMM0, YMM0, YMM0), xor(R10D, R10D), mov(R11, n), sub(R11, 8)).jmp(vloop),
+        block(vloop).when(cmp(R11, R10), L, reduce).orElse(vbody),
+        block(vbody, vmovups(YMM2, ymmword(a, R10)), vmulps(YMM2, YMM2, YMM2), vaddps(YMM0, YMM0, YMM2), add(R10, 8)).jmp(vloop),
+        block(reduce, vextractf128(XMM1, YMM0, 1), vaddps(XMM0, XMM0, XMM1), vhaddps(XMM0, XMM0, XMM0), vhaddps(XMM0, XMM0, XMM0)).jmp(tail),
+        block(tail).when(cmp(R10, n), AE, done).orElse(tbody),
+        block(tbody, vmovss(XMM2, dword(a, R10)), vmulss(XMM2, XMM2, XMM2), vaddss(XMM0, XMM0, XMM2), inc(R10)).jmp(tail),
+        block(done, vzeroupper()).ret()
+    ).given(a.has(n));
+});
+== 22
+return fn(in(i32), in(i32), out(i32), len(), retVoid, (a, b, o, n) -> {
+    var vloop = new Label("vloop"); var vbody = new Label("vbody"); var tail = new Label("tail"); var tbody = new Label("tbody"); var done = new Label("done");
+    return code(
+        block(xor(R10D, R10D), mov(R11, n), sub(R11, 8)).jmp(vloop),
+        block(vloop).when(cmp(R11, R10), L, tail).orElse(vbody),
+        block(vbody, vmovdqu(YMM0, ymmword(a, R10)), vpaddd(YMM0, YMM0, ymmword(b, R10)), vmovdqu(ymmword(o, R10), YMM0), add(R10, 8)).jmp(vloop),
+        block(tail).when(cmp(R10, n), AE, done).orElse(tbody),
+        block(tbody, mov(R11D, dword(a, R10)), add(R11D, dword(b, R10)), mov(dword(o, R10), R11D), inc(R10)).jmp(tail),
+        block(done, vzeroupper()).ret()
+    ).given(a.has(n), b.has(n), o.has(n));
+});
+== 23
+return fn(in(f32), out(f32), len(), retVoid, (a, o, n) -> {
+    var vloop = new Label("vloop"); var vbody = new Label("vbody"); var tail = new Label("tail"); var tbody = new Label("tbody"); var done = new Label("done");
+    return code(
+        block(xor(R10D, R10D), mov(R11, n), sub(R11, 8)).jmp(vloop),
+        block(vloop).when(cmp(R11, R10), L, tail).orElse(vbody),
+        block(vbody, vmovups(YMM0, ymmword(a, R10)), vmovups(ymmword(o, R10), YMM0), add(R10, 8)).jmp(vloop),
+        block(tail).when(cmp(R10, n), AE, done).orElse(tbody),
+        block(tbody, vmovss(XMM0, dword(a, R10)), vmovss(dword(o, R10), XMM0), inc(R10)).jmp(tail),
+        block(done, vzeroupper()).ret()
+    ).given(a.has(n), o.has(n));
+});
+== 24
+return fn(float32(), in(f32), out(f32), len(), retVoid, (a, x, y, n) -> {
+    var vloop = new Label("vloop"); var vbody = new Label("vbody"); var tail = new Label("tail"); var tbody = new Label("tbody"); var done = new Label("done");
+    return code(
+        block(xor(R10D, R10D), mov(R11, n), sub(R11, 8), vbroadcastss(YMM1, a)).jmp(vloop),
+        block(vloop).when(cmp(R11, R10), L, tail).orElse(vbody),
+        block(vbody, vmulps(YMM2, YMM1, ymmword(x, R10)), vaddps(YMM2, YMM2, ymmword(y, R10)), vmovups(ymmword(y, R10), YMM2), add(R10, 8)).jmp(vloop),
+        block(tail).when(cmp(R10, n), AE, done).orElse(tbody),
+        block(tbody, vmulss(XMM2, XMM1, dword(x, R10)), vaddss(XMM2, XMM2, dword(y, R10)), vmovss(dword(y, R10), XMM2), inc(R10)).jmp(tail),
+        block(done, vzeroupper()).ret()
+    ).given(x.has(n), y.has(n));
+});
+== 25
+return fn(out(f32), len(), retVoid, (a, n) -> {
+    var vloop = new Label("vloop"); var vbody = new Label("vbody"); var tail = new Label("tail"); var tbody = new Label("tbody"); var done = new Label("done");
+    return code(
+        block(vxorps(YMM0, YMM0, YMM0), xor(R10D, R10D), mov(R11, n), sub(R11, 8)).jmp(vloop),
+        block(vloop).when(cmp(R11, R10), L, tail).orElse(vbody),
+        block(vbody, vmovups(ymmword(a, R10), YMM0), add(R10, 8)).jmp(vloop),
+        block(tail).when(cmp(R10, n), AE, done).orElse(tbody),
+        block(tbody, vmovss(dword(a, R10), XMM0), inc(R10)).jmp(tail),
+        block(done, vzeroupper()).ret()
+    ).given(a.has(n));
+});
+== 26
+return fn(in(i32), len(), retI64, (a, n) -> {
+    var loop = new Label("loop"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(EAX, EAX), xor(R10D, R10D)).jmp(loop),
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),
+        block(body, movsxd(R11, dword(a, R10)), add(RAX, R11), inc(R10)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n));
+});
+== 27
+return fn(in(i32), len(), int64(), retI64, (a, n, x) -> {
+    var loop = new Label("loop"); var body = new Label("body"); var hit = new Label("hit"); var done = new Label("done");
+    return code(
+        block(xor(EAX, EAX), xor(R10D, R10D)).jmp(loop),
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),
+        block(body, movsxd(R11, dword(a, R10)), inc(R10)).when(cmp(R11, x), E, hit).orElse(loop),
+        block(hit, inc(RAX)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n));
+});
+== 28
+var jit = new Jit();
+return jit.link(SUM).call(MemorySegment.ofArray(data), (long) data.length);
+== 29
+return DOT.of(MemorySegment.ofArray(a), MemorySegment.ofArray(b), a.length);
+== 30
+var jit = new Jit();
+try {
+    return jit.link(CHECKED).call(MemorySegment.ofArray(data), i, (long) data.length);
+} catch (AsmTrap e) {
+    return -1L;
+}

@@ -1,0 +1,7 @@
+61: Subtract floats. Parameters: two read-only buffers of float, a writable buffer of float, a count. Returns nothing. out[i] = a[i] - b[i]. Vectors and a tail.
+62: Sum of ints with vectors. Parameters: a read-only buffer of int, a count. Returns the sum as a signed 64-bit integer (the test numbers are small, so adding in 32 bits cannot overflow). Add eight at a time with a 256-bit vector, then add up the eight lanes inside the function without asking the caller for any extra memory, then the rest one at a time.
+63: Xor ints. Parameters: two read-only buffers of int, a writable buffer of int, a count. Returns nothing. out[i] = a[i] ^ b[i]. Vectors and a tail.
+64: Multiply ints. Parameters: two read-only buffers of int, a writable buffer of int, a count. Returns nothing. out[i] = a[i] * b[i], wrapping at 32 bits like Java. Vectors and a tail.
+65: Subtract ints. Parameters: two read-only buffers of int, a writable buffer of int, a count. Returns nothing. out[i] = a[i] - b[i] (wrapping). Vectors and a tail.
+66: Sum of eight ints, in a loop. Parameter: a read-only buffer of int that is declared to hold exactly eight elements. Returns the sum of the eight as a signed 64-bit integer. Write it as a loop that reads, adds, increases the index and tests at its end.
+67: Sum of floats, limit first. Parameters: a read-only buffer of float, a count. Returns the sum as a float. Work the limit n - 8 out once before the loop, add eight at a time while the index is not above it, then the rest one at a time. (Small whole numbers in the test.)

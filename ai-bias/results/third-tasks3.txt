@@ -1,0 +1,18 @@
+== min1-tasks3.txt: 3 of 7 right
+62
+      -> COMPILE: cannot find symbol  symbol:   method vpshufd(j2asm.Xmm,j2asm.Xmm,int)
+64
+      -> COMPILE: no suitable method found for imul(j2asm.R32,j2asm.Mem32)  method j2asm.Asm.imul(j2asm.Gpr64,j2asm.Mem64) is not applicable
+66
+      -> COMPILE: method in in class j2asm.Asm cannot be applied to given types;  required: j2asm.El<E>
+67
+      -> COMPILE: cannot find symbol  symbol:   method vmovhlps(j2asm.Xmm,j2asm.Xmm,j2asm.Xmm)
+== gui1-tasks3.txt: 6 of 7 right
+61
+      -> WRONG: n=1: wanted [3.0], got [NaN]
+== per task (. right, C compile, R refused, W wrong, T throws, M missing)
+61 . W   Subtract floats
+62 C .   Sum of ints with vectors
+64 C .   Multiply ints
+66 C .   Sum of eight ints, in a loop
+67 C .   Sum of floats, limit first

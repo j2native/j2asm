@@ -1,0 +1,23 @@
+31: Smallest of longs. Parameters: a read-only buffer of long, a count. Returns the smallest element, or 0 when the count is 0.
+32: Count equal longs. Parameters: a read-only buffer of long, a count, a 64-bit integer x. Returns how many elements equal x.
+33: Xor of longs. Parameters: a read-only buffer of long, a count. Returns the xor of all elements; 0 when empty.
+34: Negate longs. Parameters: a read-only buffer of long, a writable buffer of long, a count. Returns nothing. out[i] = -in[i].
+35: Add to each long, in place. Parameters: a writable buffer of long, a count, a 64-bit integer k. Returns nothing. Every element grows by k.
+36: Sum of absolute values. Parameters: a read-only buffer of long, a count. Returns the sum of |a[i]| as a long.
+37: Index of the largest. Parameters: a read-only buffer of long, a count. Returns the index of the first largest element, or -1 when the count is 0.
+38: Largest of three. Parameters: three signed 64-bit integers. Returns the largest.
+39: Absolute difference. Parameters: two signed 64-bit integers a, b. Returns |a - b| (the test values are small).
+40: Is odd. Parameter: a 64-bit integer x. Returns 1 when x is odd (also when negative), otherwise 0.
+41: Round up to a multiple of 8. Parameter: a non-negative 64-bit integer x (small). Returns the smallest multiple of 8 that is not below x.
+42: Multiply and add. Parameters: three 64-bit integers a, b, c. Returns a*b + c, wrapping like Java.
+43: Add floats into the second. Parameters: a read-only buffer of float a, a writable buffer of float b, a count. Returns nothing. b[i] = b[i] + a[i]. Vectors and a tail.
+44: Multiply floats. Parameters: two read-only buffers of float, a writable buffer of float, a count. Returns nothing. out[i] = a[i] * b[i]. Vectors and a tail.
+45: Add a float to each, with vectors. Parameters: a float k, a read-only buffer of float, a writable buffer of float, a count. Returns nothing. out[i] = in[i] + k. Vectors and a tail.
+46: Dot product of floats. Parameters: two read-only buffers of float, a count. Returns the sum of a[i]*b[i] as a float. Vectors and a tail. (Small whole numbers in the test, so the order of adding does not matter.)
+47: Subtract ints. Parameters: two read-only buffers of int, a writable buffer of int, a count. Returns nothing. out[i] = a[i] - b[i] (wrapping). Vectors and a tail.
+48: Square floats. Parameters: a read-only buffer of float, a writable buffer of float, a count. Returns nothing. out[i] = in[i] * in[i]. Vectors and a tail.
+49: Larger of two, elementwise. Parameters: two read-only buffers of long, a writable buffer of long, a count. Returns nothing. out[i] = the larger of a[i] and b[i] (signed).
+50: Fill floats. Parameters: a float k, a writable buffer of float, a count. Returns nothing. Every element becomes k. Vectors and a tail.
+51 java float t51(float[] a, float[] b): Return the dot product of a and b (the same length) by calling DOT, in scope, linked so that it runs on any processor, in the fallback mode where Java carries out each instruction when the processor lacks the instructions. Write it so that it runs in that mode.
+52 java boolean t52(long[] data): Link SUM (in scope), call it once on data, close what you linked, then call it again. Return true when that second call throws an IllegalStateException, otherwise false.
+53 java long t53(long[] data, long[] indexes): Return the sum of data[i] for every i in indexes that is inside the array, by calling CHECKED (in scope: a buffer of long, an index and a count; it traps with an AsmTrap when the index is outside), ignoring the indexes that trap.

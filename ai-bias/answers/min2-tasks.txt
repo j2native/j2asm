@@ -1,0 +1,274 @@
+== 01
+return fn(in(i64), len(), retI64, (a, n) -> {
+    var top = new Label("top"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(RAX, RAX), xor(RCX, RCX)).goTo(top),
+        block(top).when(cmp(RCX, n), AE, done).orElse(body),
+        block(body, add(RAX, qword(a, RCX)), add(RCX, 1)).goTo(top),
+        block(done).ret()
+    ).given(a.has(n));
+});
+== 02
+return fn(in(i64), out(i64), len(), retVoid, (a, o, n) -> {
+    var top = new Label("top"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(RCX, RCX)).goTo(top),
+        block(top).when(cmp(RCX, n), AE, done).orElse(body),
+        block(body, mov(RAX, qword(a, RCX)), mov(qword(o, RCX), RAX), add(RCX, 1)).goTo(top),
+        block(done).ret()
+    ).given(a.has(n), o.has(n));
+});
+== 03
+return fn(out(i64), len(), int64(), retVoid, (o, n, v) -> {
+    var top = new Label("top"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(mov(RAX, v), xor(RCX, RCX)).goTo(top),
+        block(top).when(cmp(RCX, n), AE, done).orElse(body),
+        block(body, mov(qword(o, RCX), RAX), add(RCX, 1)).goTo(top),
+        block(done).ret()
+    ).given(o.has(n));
+});
+== 04
+return fn(in(i64), len(), retI64, (a, n) -> {
+    var top = new Label("top"); var init = new Label("init"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(RAX, RAX)).when(cmp(n, 0), E, done).orElse(init),
+        block(init, mov(RAX, qword(a, 0)), mov(RCX, 1)).goTo(top),
+        block(top).when(cmp(RCX, n), AE, done).orElse(body),
+        block(body, cmp(qword(a, RCX), RAX), cmovg(RAX, qword(a, RCX)), add(RCX, 1)).goTo(top),
+        block(done).ret()
+    ).given(a.has(n));
+});
+== 05
+return fn(in(i64), len(), int64(), retI64, (a, n, t) -> {
+    var top = new Label("top"); var body = new Label("body"); var cnt = new Label("cnt");
+    var next = new Label("next"); var done = new Label("done");
+    return code(
+        block(xor(RAX, RAX), xor(RCX, RCX)).goTo(top),
+        block(top).when(cmp(RCX, n), AE, done).orElse(body),
+        block(body).when(cmp(qword(a, RCX), t), LE, next).orElse(cnt),
+        block(cnt, add(RAX, 1)).orElse(next),
+        block(next, add(RCX, 1)).goTo(top),
+        block(done).ret()
+    ).given(a.has(n));
+});
+== 06
+return fn(in(i64), in(i64), len(), retI64, (a, b, n) -> {
+    var top = new Label("top"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(RAX, RAX), xor(RCX, RCX)).goTo(top),
+        block(top).when(cmp(RCX, n), AE, done).orElse(body),
+        block(body, mov(RDX, qword(a, RCX)), imul(RDX, qword(b, RCX)), add(RAX, RDX), add(RCX, 1)).goTo(top),
+        block(done).ret()
+    ).given(a.has(n), b.has(n));
+});
+== 07
+return fn(out(i64), len(), retVoid, (o, n) -> {
+    var top = new Label("top"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(RCX, RCX)).goTo(top),
+        block(top).when(cmp(RCX, n), AE, done).orElse(body),
+        block(body, sar(qword(o, RCX), 3), add(RCX, 1)).goTo(top),
+        block(done).ret()
+    ).given(o.has(n));
+});
+== 08
+return fn(in(i64), out(i64), len(), retVoid, (a, o, n) -> {
+    var top = new Label("top"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(RAX, RAX), xor(RCX, RCX)).goTo(top),
+        block(top).when(cmp(RCX, n), AE, done).orElse(body),
+        block(body, add(RAX, qword(a, RCX)), mov(qword(o, RCX), RAX), add(RCX, 1)).goTo(top),
+        block(done).ret()
+    ).given(a.has(n), o.has(n));
+});
+== 09
+return fn(in(i64), len(), retI64, (a, n) -> {
+    var top = new Label("top"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(mov(RAX, 1), xor(RCX, RCX)).goTo(top),
+        block(top).when(cmp(RCX, n), AE, done).orElse(body),
+        block(body, imul(RAX, qword(a, RCX)), add(RCX, 1)).goTo(top),
+        block(done).ret()
+    ).given(a.has(n));
+});
+== 10
+return fn(float32(), in(f32), out(f32), len(), retVoid, (k, a, o, n) -> {
+    var top = new Label("top"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(vmovss(XMM1, k), xor(RCX, RCX)).goTo(top),
+        block(top).when(cmp(RCX, n), AE, done).orElse(body),
+        block(body, vmovss(XMM0, dword(a, RCX)), vaddss(XMM0, XMM0, XMM1), vmovss(dword(o, RCX), XMM0), add(RCX, 1)).goTo(top),
+        block(done).ret()
+    ).given(a.has(n), o.has(n));
+});
+== 11
+return code(
+    block(mov(RAX, x), mov(RCX, x), neg(RCX), cmp(RAX, 0), cmovl(RAX, RCX)).ret()
+);
+== 12
+return code(
+    block(mov(RAX, a), cmp(RAX, b), cmovg(RAX, b)).ret()
+);
+== 13
+return code(
+    block(mov(RAX, x), cmp(RAX, lo), cmovl(RAX, lo), cmp(RAX, hi), cmovg(RAX, hi)).ret()
+);
+== 14
+var test = new Label("test"); var one = new Label("one"); var done = new Label("done");
+return code(
+    block(mov(RAX, 0), popcnt(RCX, x)).when(cmp(x, 0), LE, done).orElse(test),
+    block(test).when(cmp(RCX, 1), NE, done).orElse(one),
+    block(one, mov(RAX, 1)).goTo(done),
+    block(done).ret()
+);
+== 15
+return code(
+    block(mov(RAX, 0), mov(RCX, 1), cmp(a, b), cmovb(RAX, RCX)).ret()
+);
+== 16
+var bad = new Label("outOfRange"); var ok = new Label("ok");
+return code(
+    block().when(cmp(i, n), AE, bad).orElse(ok),
+    block(ok, mov(RAX, qword(a, i))).ret(),
+    block(bad, mov(RAX, -1)).ret()
+).given(a.has(n));
+== 17
+return code(
+    block(mov(RAX, x), imul(RAX, RAX, 10)).ret()
+);
+== 18
+var vtop = new Label("vtop"); var vbody = new Label("vbody"); var vdone = new Label("vdone");
+var ttop = new Label("ttop"); var tbody = new Label("tbody"); var done = new Label("done");
+return fn(in(f32), in(f32), out(f32), len(), retVoid, (a, b, o, n) -> code(
+    block(xor(RCX, RCX), mov(RDX, n), and(RDX, -8)).goTo(vtop),
+    block(vtop).when(cmp(RCX, RDX), AE, vdone).orElse(vbody),
+    block(vbody, vmovups(YMM0, yword(a, RCX)), vaddps(YMM0, YMM0, yword(b, RCX)), vmovups(yword(o, RCX), YMM0), add(RCX, 8)).goTo(vtop),
+    block(vdone).orElse(ttop),
+    block(ttop).when(cmp(RCX, n), AE, done).orElse(tbody),
+    block(tbody, vmovss(XMM0, dword(a, RCX)), vaddss(XMM0, XMM0, dword(b, RCX)), vmovss(dword(o, RCX), XMM0), add(RCX, 1)).goTo(ttop),
+    block(done, vzeroupper()).ret()
+).given(a.has(n), b.has(n), o.has(n)));
+== 19
+var vtop = new Label("vtop"); var vbody = new Label("vbody"); var vdone = new Label("vdone");
+var ttop = new Label("ttop"); var tbody = new Label("tbody"); var done = new Label("done");
+return fn(float32(), in(f32), out(f32), len(), retVoid, (k, a, o, n) -> code(
+    block(xor(RCX, RCX), mov(RDX, n), and(RDX, -8), vmovss(XMM1, k), vbroadcastss(YMM1, XMM1)).goTo(vtop),
+    block(vtop).when(cmp(RCX, RDX), AE, vdone).orElse(vbody),
+    block(vbody, vmulps(YMM0, YMM1, yword(a, RCX)), vmovups(yword(o, RCX), YMM0), add(RCX, 8)).goTo(vtop),
+    block(vdone).orElse(ttop),
+    block(ttop).when(cmp(RCX, n), AE, done).orElse(tbody),
+    block(tbody, vmulss(XMM0, XMM1, dword(a, RCX)), vmovss(dword(o, RCX), XMM0), add(RCX, 1)).goTo(ttop),
+    block(done, vzeroupper()).ret()
+).given(a.has(n), o.has(n)));
+== 20
+var vtop = new Label("vtop"); var vbody = new Label("vbody"); var vdone = new Label("vdone");
+var ttop = new Label("ttop"); var tbody = new Label("tbody"); var done = new Label("done");
+return fn(in(f32), len(), retF32, (a, n) -> code(
+    block(vxorps(YMM0, YMM0, YMM0), xor(RCX, RCX), mov(RDX, n), and(RDX, -8)).goTo(vtop),
+    block(vtop).when(cmp(RCX, RDX), AE, vdone).orElse(vbody),
+    block(vbody, vaddps(YMM0, YMM0, yword(a, RCX)), add(RCX, 8)).goTo(vtop),
+    block(vdone, vextractf128(XMM1, YMM0, 1), vaddps(XMM0, XMM0, XMM1), vhaddps(XMM0, XMM0, XMM0), vhaddps(XMM0, XMM0, XMM0)).orElse(ttop),
+    block(ttop).when(cmp(RCX, n), AE, done).orElse(tbody),
+    block(tbody, vaddss(XMM0, XMM0, dword(a, RCX)), add(RCX, 1)).goTo(ttop),
+    block(done, vzeroupper()).ret()
+).given(a.has(n)));
+== 21
+var vtop = new Label("vtop"); var vbody = new Label("vbody"); var vdone = new Label("vdone");
+var ttop = new Label("ttop"); var tbody = new Label("tbody"); var done = new Label("done");
+return fn(in(f32), len(), retF32, (a, n) -> code(
+    block(vxorps(YMM0, YMM0, YMM0), xor(RCX, RCX), mov(RDX, n), and(RDX, -8)).goTo(vtop),
+    block(vtop).when(cmp(RCX, RDX), AE, vdone).orElse(vbody),
+    block(vbody, vmovups(YMM1, yword(a, RCX)), vmulps(YMM1, YMM1, YMM1), vaddps(YMM0, YMM0, YMM1), add(RCX, 8)).goTo(vtop),
+    block(vdone, vextractf128(XMM1, YMM0, 1), vaddps(XMM0, XMM0, XMM1), vhaddps(XMM0, XMM0, XMM0), vhaddps(XMM0, XMM0, XMM0)).orElse(ttop),
+    block(ttop).when(cmp(RCX, n), AE, done).orElse(tbody),
+    block(tbody, vmovss(XMM1, dword(a, RCX)), vmulss(XMM1, XMM1, XMM1), vaddss(XMM0, XMM0, XMM1), add(RCX, 1)).goTo(ttop),
+    block(done, vzeroupper()).ret()
+).given(a.has(n)));
+== 22
+var vtop = new Label("vtop"); var vbody = new Label("vbody"); var vdone = new Label("vdone");
+var ttop = new Label("ttop"); var tbody = new Label("tbody"); var done = new Label("done");
+return fn(in(i32), in(i32), out(i32), len(), retVoid, (a, b, o, n) -> code(
+    block(xor(RCX, RCX), mov(RDX, n), and(RDX, -8)).goTo(vtop),
+    block(vtop).when(cmp(RCX, RDX), AE, vdone).orElse(vbody),
+    block(vbody, vmovdqu(YMM0, yword(a, RCX)), vpaddd(YMM0, YMM0, yword(b, RCX)), vmovdqu(yword(o, RCX), YMM0), add(RCX, 8)).goTo(vtop),
+    block(vdone).orElse(ttop),
+    block(ttop).when(cmp(RCX, n), AE, done).orElse(tbody),
+    block(tbody, mov(EAX, dword(a, RCX)), add(EAX, dword(b, RCX)), mov(dword(o, RCX), EAX), add(RCX, 1)).goTo(ttop),
+    block(done, vzeroupper()).ret()
+).given(a.has(n), b.has(n), o.has(n)));
+== 23
+var vtop = new Label("vtop"); var vbody = new Label("vbody"); var vdone = new Label("vdone");
+var ttop = new Label("ttop"); var tbody = new Label("tbody"); var done = new Label("done");
+return fn(in(f32), out(f32), len(), retVoid, (a, o, n) -> code(
+    block(xor(RCX, RCX), mov(RDX, n), and(RDX, -8)).goTo(vtop),
+    block(vtop).when(cmp(RCX, RDX), AE, vdone).orElse(vbody),
+    block(vbody, vmovups(YMM0, yword(a, RCX)), vmovups(yword(o, RCX), YMM0), add(RCX, 8)).goTo(vtop),
+    block(vdone).orElse(ttop),
+    block(ttop).when(cmp(RCX, n), AE, done).orElse(tbody),
+    block(tbody, vmovss(XMM0, dword(a, RCX)), vmovss(dword(o, RCX), XMM0), add(RCX, 1)).goTo(ttop),
+    block(done, vzeroupper()).ret()
+).given(a.has(n), o.has(n)));
+== 24
+var vtop = new Label("vtop"); var vbody = new Label("vbody"); var vdone = new Label("vdone");
+var ttop = new Label("ttop"); var tbody = new Label("tbody"); var done = new Label("done");
+return fn(float32(), in(f32), out(f32), len(), retVoid, (a, x, y, n) -> code(
+    block(xor(RCX, RCX), mov(RDX, n), and(RDX, -8), vmovss(XMM1, a), vbroadcastss(YMM1, XMM1)).goTo(vtop),
+    block(vtop).when(cmp(RCX, RDX), AE, vdone).orElse(vbody),
+    block(vbody, vmovups(YMM0, yword(x, RCX)), vmulps(YMM0, YMM0, YMM1), vaddps(YMM0, YMM0, yword(y, RCX)), vmovups(yword(y, RCX), YMM0), add(RCX, 8)).goTo(vtop),
+    block(vdone).orElse(ttop),
+    block(ttop).when(cmp(RCX, n), AE, done).orElse(tbody),
+    block(tbody, vmovss(XMM0, dword(x, RCX)), vmulss(XMM0, XMM0, XMM1), vaddss(XMM0, XMM0, dword(y, RCX)), vmovss(dword(y, RCX), XMM0), add(RCX, 1)).goTo(ttop),
+    block(done, vzeroupper()).ret()
+).given(a.has(n), x.has(n), y.has(n)));
+== 25
+var vtop = new Label("vtop"); var vbody = new Label("vbody"); var vdone = new Label("vdone");
+var ttop = new Label("ttop"); var tbody = new Label("tbody"); var done = new Label("done");
+return fn(out(f32), len(), retVoid, (o, n) -> code(
+    block(vxorps(YMM0, YMM0, YMM0), xor(RCX, RCX), mov(RDX, n), and(RDX, -8)).goTo(vtop),
+    block(vtop).when(cmp(RCX, RDX), AE, vdone).orElse(vbody),
+    block(vbody, vmovups(yword(o, RCX), YMM0), add(RCX, 8)).goTo(vtop),
+    block(vdone).orElse(ttop),
+    block(ttop).when(cmp(RCX, n), AE, done).orElse(tbody),
+    block(tbody, vmovss(dword(o, RCX), XMM0), add(RCX, 1)).goTo(ttop),
+    block(done, vzeroupper()).ret()
+).given(o.has(n)));
+== 26
+var top = new Label("top"); var body = new Label("body"); var done = new Label("done");
+return fn(in(i32), len(), retI64, (a, n) -> code(
+    block(xor(RAX, RAX), xor(RCX, RCX)).goTo(top),
+    block(top).when(cmp(RCX, n), AE, done).orElse(body),
+    block(body, movsxd(RDX, dword(a, RCX)), add(RAX, RDX), add(RCX, 1)).goTo(top),
+    block(done).ret()
+).given(a.has(n)));
+== 27
+var top = new Label("top"); var body = new Label("body"); var cnt = new Label("cnt");
+var next = new Label("next"); var done = new Label("done");
+return fn(in(i32), len(), int32(), retI64, (a, n, x) -> code(
+    block(xor(RAX, RAX), xor(RCX, RCX)).goTo(top),
+    block(top).when(cmp(RCX, n), AE, done).orElse(body),
+    block(body).when(cmp(dword(a, RCX), x), NE, next).orElse(cnt),
+    block(cnt, add(RAX, 1)).orElse(next),
+    block(next, add(RCX, 1)).goTo(top),
+    block(done).ret()
+).given(a.has(n)));
+== 28
+try (var arena = Arena.ofConfined()) {
+    var seg = arena.allocateArray(JAVA_LONG, data);
+    return new Jit().link(SUM).call(seg, (long) data.length);
+}
+== 29
+try (var arena = Arena.ofConfined()) {
+    var sa = arena.allocateArray(JAVA_FLOAT, a);
+    var sb = arena.allocateArray(JAVA_FLOAT, b);
+    return DOT.of(sa, sb, a.length);
+}
+== 30
+try (var arena = Arena.ofConfined()) {
+    var seg = arena.allocateArray(JAVA_LONG, data);
+    try {
+        return new Jit().link(CHECKED).call(seg, i, (long) data.length);
+    } catch (AsmTrap e) {
+        return -1L;
+    }
+}

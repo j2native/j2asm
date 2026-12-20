@@ -1,0 +1,282 @@
+== min1-tasks.txt: 1 of 30 right
+01
+      -> COMPILE: <identifier> expected
+02
+      -> COMPILE: <identifier> expected
+03
+      -> COMPILE: <identifier> expected
+04
+      -> COMPILE: <identifier> expected
+05
+      -> COMPILE: <identifier> expected
+06
+      -> COMPILE: <identifier> expected
+07
+      -> COMPILE: <identifier> expected
+08
+      -> COMPILE: <identifier> expected
+09
+      -> COMPILE: <identifier> expected
+10
+      -> COMPILE: <identifier> expected
+11
+      -> COMPILE: cannot find symbol  symbol:   method cmovl(j2asm.R64,j2asm.R64)
+12
+      -> COMPILE: cannot find symbol  symbol:   method cmovl(j2asm.R64,j2asm.Num)
+13
+      -> COMPILE: cannot find symbol  symbol:   method cmovl(j2asm.R64,j2asm.Num)
+14
+      -> COMPILE: <identifier> expected
+15
+      -> COMPILE: cannot find symbol  symbol:   method cmovb(j2asm.R64,j2asm.R64)
+17
+      -> COMPILE: method imul in class j2asm.Asm cannot be applied to given types;  required: j2asm.Gpr64,j2asm.Gpr64
+18
+      -> COMPILE: <identifier> expected
+19
+      -> COMPILE: <identifier> expected
+20
+      -> COMPILE: <identifier> expected
+21
+      -> COMPILE: <identifier> expected
+22
+      -> COMPILE: <identifier> expected
+23
+      -> COMPILE: <identifier> expected
+24
+      -> COMPILE: <identifier> expected
+25
+      -> COMPILE: <identifier> expected
+26
+      -> COMPILE: <identifier> expected
+27
+      -> COMPILE: <identifier> expected
+28
+      -> REFUSED: IllegalArgumentException: Heap segment not allowed: MemorySegment{ kind: heap, heapBase: [J@60a6840c, address: 0x0, byteSize: 0 }
+29
+      -> COMPILE: cannot find symbol  symbol:   method of(java.lang.foreign.MemorySegment,java.lang.foreign.MemorySegment,int)
+30
+      -> REFUSED: IllegalArgumentException: Heap segment not allowed: MemorySegment{ kind: heap, heapBase: [J@4152bd0f, address: 0x0, byteSize: 0 }
+== min2-tasks.txt: 0 of 30 right
+01
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+02
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+03
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+04
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+05
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+06
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+07
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+08
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+09
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+10
+      -> COMPILE: no suitable method found for vmovss(j2asm.Xmm,j2asm.Xmm)  method j2asm.Asm.vmovss(j2asm.Dst32,j2asm.Xmm) is not applicable
+11
+      -> COMPILE: cannot find symbol  symbol:   variable x
+12
+      -> COMPILE: cannot find symbol  symbol:   variable a
+13
+      -> COMPILE: cannot find symbol  symbol:   variable x
+14
+      -> COMPILE: cannot find symbol  symbol:   variable x
+15
+      -> COMPILE: cannot find symbol  symbol:   variable a
+16
+      -> COMPILE: cannot find symbol  symbol:   variable i
+17
+      -> COMPILE: cannot find symbol  symbol:   variable x
+18
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+19
+      -> COMPILE: no suitable method found for vmovss(j2asm.Xmm,j2asm.Xmm)  method j2asm.Asm.vmovss(j2asm.Dst32,j2asm.Xmm) is not applicable
+20
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+21
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+22
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+23
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+24
+      -> COMPILE: no suitable method found for vmovss(j2asm.Xmm,j2asm.Xmm)  method j2asm.Asm.vmovss(j2asm.Dst32,j2asm.Xmm) is not applicable
+25
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+26
+      -> COMPILE: cannot find symbol  symbol:   method goTo(j2asm.Label)
+27
+      -> COMPILE: cannot find symbol  symbol:   method int32()
+28
+      -> COMPILE: cannot find symbol  symbol:   method allocateArray(java.lang.foreign.ValueLayout.OfLong,long[])
+29
+      -> COMPILE: cannot find symbol  symbol:   method allocateArray(java.lang.foreign.ValueLayout.OfFloat,float[])
+30
+      -> COMPILE: cannot find symbol  symbol:   method allocateArray(java.lang.foreign.ValueLayout.OfLong,long[])
+== min3-tasks.txt: 2 of 30 right
+01
+      -> REFUSED: AsmError: not proven safe: body: add rax, qword ptr [rcx+rcx*8]: rcx is used as a pointer into argument 1 but holds a number
+02
+      -> REFUSED: AsmError: not proven safe: body: mov rax, qword ptr [rcx+rcx*8]: rcx is used as a pointer into argument 1 but holds a number
+03
+      -> REFUSED: AsmError: not proven safe: body: mov qword ptr [rcx+rcx*8], rax: rcx is used as a pointer into argument 1 but holds a number
+04
+      -> COMPILE: cannot find symbol  symbol:   method cmovg(j2asm.R64,j2asm.R64)
+05
+      -> REFUSED: AsmError: not proven safe: body: mov rdx, qword ptr [rcx+rcx*8]: rcx is used as a pointer into argument 1 but holds an unknown value
+06
+      -> COMPILE: incompatible types: no instance(s) of type variable(s) E exist so that j2asm.Mem64 conforms to j2asm.Gpr64
+07
+      -> REFUSED: AsmError: not proven safe: body: mov rdx, qword ptr [rcx+rcx*8]: rcx is used as a pointer into argument 1 but holds an unknown value body: mov qword ptr [rcx+rcx*8], rdx: rcx is used as a pointer into argument 1 but holds an unknown value
+08
+      -> REFUSED: AsmError: not proven safe: body: add rax, qword ptr [rcx+rcx*8]: rcx is used as a pointer into argument 1 but holds a number
+09
+      -> COMPILE: incompatible types: no instance(s) of type variable(s) E exist so that j2asm.Mem64 conforms to j2asm.Gpr64
+10
+      -> COMPILE: cannot find symbol  symbol:   method movss(j2asm.Xmm,j2asm.Mem32)
+11
+      -> COMPILE: cannot find symbol  symbol:   method cmovs(j2asm.R64,j2asm.R64)
+12
+      -> COMPILE: cannot find symbol  symbol:   method cmovg(j2asm.R64,j2asm.Num)
+13
+      -> COMPILE: cannot find symbol  symbol:   method cmovl(j2asm.R64,j2asm.Num)
+14
+      -> COMPILE: cannot find symbol  symbol:   method and_(j2asm.R64,j2asm.Num)
+17
+      -> COMPILE: method imul in class j2asm.Asm cannot be applied to given types;  required: j2asm.Gpr64,j2asm.Gpr64
+18
+      -> COMPILE: cannot find symbol  symbol:   method movss(j2asm.Xmm,j2asm.Mem32)
+19
+      -> COMPILE: incompatible types: j2asm.Xmm cannot be converted to j2asm.Mem32
+20
+      -> COMPILE: cannot find symbol  symbol:   method vmovhlps(j2asm.Xmm,j2asm.Xmm,j2asm.Xmm)
+21
+      -> COMPILE: cannot find symbol  symbol:   method vmovhlps(j2asm.Xmm,j2asm.Xmm,j2asm.Xmm)
+22
+      -> COMPILE: cannot find symbol  symbol:   method vmovdqu(j2asm.Ymm,j2asm.VMem<j2asm.Ymm>)
+23
+      -> COMPILE: cannot find symbol  symbol:   method movss(j2asm.Xmm,j2asm.Mem32)
+24
+      -> COMPILE: incompatible types: j2asm.Xmm cannot be converted to j2asm.Mem32
+25
+      -> COMPILE: cannot find symbol  symbol:   method movss(j2asm.Dst32,j2asm.Xmm)
+26
+      -> COMPILE: cannot find symbol  symbol:   method movsxd(j2asm.R64,j2asm.Mem32)
+27
+      -> COMPILE: cannot find symbol  symbol:   method movsxd(j2asm.R64,j2asm.Mem32)
+28
+      -> COMPILE: variable data is already defined in method t28(long[])
+29
+      -> COMPILE: cannot find symbol  symbol:   method of(java.lang.foreign.MemorySegment,java.lang.foreign.MemorySegment,int)
+30
+      -> REFUSED: IllegalArgumentException: Heap segment not allowed: MemorySegment{ kind: heap, heapBase: [J@363502a4, address: 0x0, byteSize: 0 }
+== min4-tasks.txt: 6 of 30 right
+04
+      -> COMPILE: cannot find symbol  symbol:   method cmovg(j2asm.R64,j2asm.R64)
+05
+      -> COMPILE: cannot find symbol  symbol:   method cmovg(j2asm.R64,j2asm.R64)
+06
+      -> COMPILE: incompatible types: no instance(s) of type variable(s) E exist so that j2asm.Mem64 conforms to j2asm.Gpr64
+07
+      -> COMPILE: incompatible types: no instance(s) of type variable(s) E exist so that j2asm.Dst64 conforms to j2asm.Gpr64
+09
+      -> COMPILE: incompatible types: no instance(s) of type variable(s) E exist so that j2asm.Mem64 conforms to j2asm.Gpr64
+10
+      -> COMPILE: incompatible types: j2asm.Xmm cannot be converted to j2asm.Mem32
+12
+      -> COMPILE: cannot find symbol  symbol:   method cmovg(j2asm.R64,j2asm.Num)
+13
+      -> COMPILE: cannot find symbol  symbol:   method cmovl(j2asm.R64,j2asm.Num)
+14
+      -> COMPILE: cannot find symbol  symbol:   method popcnt(j2asm.R64,j2asm.Num)
+15
+      -> COMPILE: cannot find symbol  symbol:   method cmovb(j2asm.R64,j2asm.R64)
+17
+      -> COMPILE: method imul in class j2asm.Asm cannot be applied to given types;  required: j2asm.Gpr64,j2asm.Gpr64
+18
+      -> COMPILE: cannot find symbol  symbol:   method yword(j2asm.Ro<j2asm.El.F32>,j2asm.R64)
+19
+      -> COMPILE: incompatible types: j2asm.Xmm cannot be converted to j2asm.Mem32
+20
+      -> COMPILE: cannot find symbol  symbol:   method yword(j2asm.Ro<j2asm.El.F32>,j2asm.R64)
+21
+      -> COMPILE: cannot find symbol  symbol:   method yword(j2asm.Ro<j2asm.El.F32>,j2asm.R64)
+22
+      -> COMPILE: cannot find symbol  symbol:   method yword(j2asm.Ro<j2asm.El.I32>,j2asm.R64)
+23
+      -> COMPILE: cannot find symbol  symbol:   method yword(j2asm.Ro<j2asm.El.F32>,j2asm.R64)
+24
+      -> COMPILE: incompatible types: j2asm.Xmm cannot be converted to j2asm.Mem32
+25
+      -> COMPILE: cannot find symbol  symbol:   method yword(j2asm.Rw<j2asm.El.F32>,j2asm.R64)
+26
+      -> COMPILE: cannot find symbol  symbol:   method movsxd(j2asm.R64,j2asm.Mem32)
+27
+      -> COMPILE: cannot find symbol  symbol:   method int32()
+28
+      -> COMPILE: cannot find symbol  symbol:   method call(java.lang.foreign.MemorySegment,long)
+29
+      -> COMPILE: cannot find symbol  symbol:   method of(java.lang.foreign.MemorySegment,java.lang.foreign.MemorySegment,int)
+30
+      -> COMPILE: cannot find symbol  symbol:   method call(java.lang.foreign.MemorySegment,long,long)
+== gui1-tasks.txt: 26 of 30 right
+24
+      -> REFUSED: AsmError: ymm6 is callee-saved on WIN64: vmovups ymm6, ymmword ptr [r8+r10*4]
+28
+      -> COMPILE: cannot find symbol  symbol:   method call(java.lang.foreign.MemorySegment,long)
+29
+      -> COMPILE: cannot find symbol  symbol:   method of(java.lang.foreign.MemorySegment,java.lang.foreign.MemorySegment,long)
+30
+      -> COMPILE: cannot find symbol  symbol:   method call(java.lang.foreign.MemorySegment,long,long)
+== gui2-tasks.txt: 26 of 30 right
+24
+      -> COMPILE: cannot find symbol  symbol:   method a0(j2asm.Ro<j2asm.El.F32>,j2asm.Num)
+28
+      -> COMPILE: cannot find symbol  symbol:   method call(java.lang.foreign.MemorySegment,long)
+29
+      -> COMPILE: cannot find symbol  symbol:   method of(java.lang.foreign.MemorySegment,java.lang.foreign.MemorySegment,long)
+30
+      -> COMPILE: cannot find symbol  symbol:   method call(java.lang.foreign.MemorySegment,long,long)
+== gui3-tasks.txt: 27 of 30 right
+28
+      -> COMPILE: cannot find symbol  symbol:   method call(java.lang.foreign.MemorySegment,long)
+29
+      -> COMPILE: cannot find symbol  symbol:   method of(java.lang.foreign.MemorySegment,java.lang.foreign.MemorySegment,long)
+30
+      -> COMPILE: cannot find symbol  symbol:   method call(java.lang.foreign.MemorySegment,long,long)
+== per task (. right, C compile, R refused, W wrong, T throws, M missing)
+01 C C R . . . .   Sum of longs
+02 C C R . . . .   Copy longs
+03 C C R . . . .   Fill
+04 C C C C . . .   Largest of longs
+05 C C R C . . .   Count above
+06 C C C C . . .   Dot product of longs
+07 C C R C . . .   Shift each right, in place
+08 C C R . . . .   Prefix sums
+09 C C C C . . .   Product of longs
+10 C C C C . . .   Add a float to each
+11 C C C . . . .   Absolute value
+12 C C C C . . .   Smaller of two
+13 C C C C . . .   Clamp
+14 C C C C . . .   Power of two
+15 C C . C . . .   Unsigned less-than
+16 . C . . . . .   Get or minus one
+17 C C C C . . .   Times ten
+18 C C C C . . .   Add floats, eight at a time
+19 C C C C . . .   Scale floats
+20 C C C C . . .   Sum of floats
+21 C C C C . . .   Sum of squares of floats
+22 C C C C . . .   Add ints
+23 C C C C . . .   Copy floats
+24 C C C C R C .   Axpy
+25 C C C C . . .   Zero floats
+26 C C C C . . .   Sum of ints
+27 C C C C . . .   Count equal
+28 R C C C C C C   Return the sum of data by calling SUM, which is a static field already in scope (a function of a buffer of long and a count)
+29 C C C C C C C   Return the dot product of a and b (the same length) by calling DOT, in scope, through the interface Dot (also in scope: float of(MemorySegment a, MemorySegment b, long n)).
+30 R C R C C C C   Return data[i] by calling CHECKED, in scope (a function of a buffer of long, an index and a count that traps with an AsmTrap exception when the index is outside), but return -1 when it traps.

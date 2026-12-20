@@ -9,6 +9,7 @@ Part of [j2native](https://github.com/j2native), beside [j2llvm](https://github.
 ```java
 import static j2asm.Asm.*;
 import static j2asm.Cond.*;
+import static j2asm.R32.*;
 import static j2asm.R64.*;
 
 static final Jit jit = new Jit();
@@ -27,6 +28,25 @@ static final Call3<MemorySegment, Long, Long, Long> GET = jit.link(
 long x = GET.call(segment, 3L, 10L);
 ```
 
+
+Instruction names are the x86 mnemonics in lower case; the AVX ones keep their `v` (`vmovss`, `vaddps`), and there is no `movss`. Constants in `add`, `sub`, `cmp` are Java ints: `add(RAX, 8)`, never `8L`. A loop tests before it reads, and `.jmp(label)` goes to a block. A conditional move reads the flags of the compare beside it:
+
+```java
+// the sum of a[0..n)
+fn(in(i64), len(), retI64, (a, n) -> {
+    var loop = new Label("loop"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(EAX, EAX), xor(R10D, R10D)).jmp(loop),
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),
+        block(body, add(RAX, qword(a, R10)), inc(R10)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n));
+});
+
+// max(x, y)
+fn(int64(), int64(), retI64, (x, y) -> code(block(mov(RAX, x), on(cmp(RAX, y), cmov(L, RAX, y))).ret()));
+```
+
 Needs JDK 25 and `--enable-native-access=ALL-UNNAMED`. Runs natively on Windows and Linux on x86-64, and in managed mode everywhere.
 
 ## Four grades of safety
@@ -42,7 +62,7 @@ Safety is not all or nothing here. The same function can run in any of these way
 
 **By javac, as you type.** Register widths cannot be mixed. Memory is reached only through a declared pointer, with its element size, and a buffer declared `in(..)` cannot be written. Every block has exactly one exit, and a branch names both targets. A branch carries the instruction that sets its flags, and `dec` followed by an unsigned condition does not compile, because `dec` leaves the carry flag stale. `push`, `pop` and the stack pointer are not offered; `saving(RBX)` makes the library emit matching ones.
 
-**By the verifier, when the function is assembled.** Every register is written before it is read, on every path. A pointer register still holds that pointer. Every access is inside its buffer, for every value the arguments can have. No pointer is stored or returned. What it cannot prove it refuses, and it says what is missing:
+**By the verifier, when the function is assembled.** Every register is written before it is read, on every path; a float parameter defines only the lowest lane of its vector register, so the lanes above count as unwritten until something writes the whole register (a load, a broadcast, a zeroing). A pointer register still holds that pointer. Every access is inside its buffer, for every value the arguments can have. No pointer, and no number computed from one (a product, a shift, half of it, a copy through a vector register), is stored to memory, returned, or moved into a vector register, where it would no longer be followed. A pointer plus or minus a number stays a pointer, and the distance between two pointers of one buffer is a plain number. A pointer may still be compared, and the yes or no used or returned. By asking again and again, even inside one call, a function can work an address out, so this rule stops accidents, not a function written to find an address. Such a function still cannot reach outside its buffers. What it cannot prove it refuses, and it says what is missing:
 
 ```
 loop: vaddps ymm0, ymm0, ymmword ptr [rcx+rax*4]: may run past the end of argument 1: needs rax + 8 <= argument 2; known: ...
@@ -70,7 +90,8 @@ The ideas are not new. Typed Assembly Language (Morrisett and others) gave assem
 
 - Functions with more arguments than fit in registers (four on Windows), stack memory, and calls from assembly to other functions.
 - Loops that move a pointer instead of an index: the verifier follows `add(p, 16)`, but not a pointer that changes round a loop.
-- AVX-512, ARM processors, macOS.
+- An index worked out from two others, such as `n - 1 - i` for a reversal: the verifier knows only facts of the shape x + c <= y between two values, and `i + j = n - 1` needs facts about a sum of two values, which it does not keep.
+- Integer vector instructions beyond the ones listed in `j2asm_guide.md`, such as `vpmaxsd`, `vpshufd`, `vpand`; AVX-512, ARM processors, macOS.
 - An end: nothing proves that a loop stops. Native code that never returns cannot be interrupted from Java, and under `linkCritical` it also holds up the garbage collector. `Managed` stops after a number of instructions.
 - The wrong result: the verifier proves that code stays inside its buffers, not that it computes what you meant.
 

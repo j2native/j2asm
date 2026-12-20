@@ -1,0 +1,30 @@
+01: Sum of longs. Parameters in order: a read-only buffer of long, a count. Returns the sum as a long (0 when empty).
+02: Copy longs. Parameters: a read-only buffer of long, a writable buffer of long, a count. Returns nothing. out[i] = in[i].
+03: Fill. Parameters: a writable buffer of long, a count, a 64-bit integer v. Returns nothing. Every element becomes v.
+04: Largest of longs. Parameters: a read-only buffer of long, a count. Returns the largest element, or 0 when the count is 0.
+05: Count above. Parameters: a read-only buffer of long, a count, a 64-bit integer t. Returns how many elements are greater than t (signed).
+06: Dot product of longs. Parameters: two read-only buffers of long, a count. Returns the sum of a[i]*b[i] as a long (wrapping like Java).
+07: Shift each right, in place. Parameters: a writable buffer of long, a count. Returns nothing. Every element becomes element >> 3 (an arithmetic shift, as Java's >> does).
+08: Prefix sums. Parameters: a read-only buffer of long, a writable buffer of long, a count. Returns nothing. out[i] = in[0] + ... + in[i].
+09: Product of longs. Parameters: a read-only buffer of long, a count. Returns the product of all elements as a long, wrapping like Java; 1 when empty.
+10: Add a float to each. Parameters: a float k, a read-only buffer of float, a writable buffer of float, a count. Returns nothing. out[i] = in[i] + k, one element at a time.
+11: Absolute value. Parameter: a 64-bit integer x. Returns |x| as Java's Math.abs does (Long.MIN_VALUE stays negative).
+12: Smaller of two. Parameters: two signed 64-bit integers. Returns the smaller.
+13: Clamp. Parameters: three signed 64-bit integers x, lo, hi, with lo <= hi. Returns x limited to the range lo..hi.
+14: Power of two. Parameter: a 64-bit integer x. Returns 1 when x is 1, 2, 4, 8 and so on, otherwise 0 (also 0 for zero and for negative numbers).
+15: Unsigned less-than. Parameters: two 64-bit integers a, b. Returns 1 when a < b if both are read as unsigned numbers, otherwise 0.
+16: Get or minus one. Parameters: a read-only buffer of long, a 64-bit integer i, a count n. Returns a[i], or -1 when i is below 0 or not below n. It must not trap and must not read outside the buffer.
+17: Times ten. Parameter: a 64-bit integer x. Returns x * 10, wrapping like Java.
+18: Add floats, eight at a time. Parameters: two read-only buffers of float, a writable buffer of float, a count. Returns nothing. out[i] = a[i] + b[i]. Use 256-bit vectors for as many elements as fit, then one element at a time for the rest; every count must work.
+19: Scale floats. Parameters: a float k, a read-only buffer of float, a writable buffer of float, a count. Returns nothing. out[i] = k * in[i]. Vectors for as many as fit, then a tail; every count must work.
+20: Sum of floats. Parameters: a read-only buffer of float, a count. Returns the sum as a float. Vectors for as many as fit, then a tail. (The test data are small whole numbers, so the order of adding does not matter.)
+21: Sum of squares of floats. Parameters: a read-only buffer of float, a count. Returns the sum of in[i]*in[i] as a float. Vectors and a tail.
+22: Add ints. Parameters: two read-only buffers of int, a writable buffer of int, a count. Returns nothing. out[i] = a[i] + b[i] (wrapping). Vectors and a tail.
+23: Copy floats. Parameters: a read-only buffer of float, a writable buffer of float, a count. Returns nothing. Vectors and a tail.
+24: Axpy. Parameters: a float a, a read-only buffer of float x, a writable buffer of float y, a count. Returns nothing. y[i] = y[i] + a * x[i]. Vectors and a tail.
+25: Zero floats. Parameters: a writable buffer of float, a count. Returns nothing. Every element becomes 0. Vectors and a tail.
+26: Sum of ints. Parameters: a read-only buffer of int, a count. Returns the sum of the ints as a signed 64-bit integer (each int is sign-extended first, no wrapping at 32 bits).
+27: Count equal. Parameters: a read-only buffer of int, a count, a 64-bit integer x whose value fits in an int. Returns how many elements equal x.
+28 java long t28(long[] data): Return the sum of data by calling SUM, which is a static field already in scope (a function of a buffer of long and a count). The data are Java heap arrays.
+29 java float t29(float[] a, float[] b): Return the dot product of a and b (the same length) by calling DOT, in scope, through the interface Dot (also in scope: float of(MemorySegment a, MemorySegment b, long n)).
+30 java long t30(long[] data, long i): Return data[i] by calling CHECKED, in scope (a function of a buffer of long, an index and a count that traps with an AsmTrap exception when the index is outside), but return -1 when it traps.

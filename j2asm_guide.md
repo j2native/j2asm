@@ -1,0 +1,92 @@
+# j2asm guide
+
+j2asm writes x86-64 machine code as a typed Java list. You declare a function, give its blocks, and call the result like a Java object. A verifier proves every memory access stays inside its buffer before a byte runs, and refuses with the missing fact when it cannot.
+
+## Imports
+
+```java
+import static j2asm.Asm.*;      // fn, code, block, in, out, len, int64, float32, retI64, retF32, retVoid, i32, i64, f32, qword, dword, ymmword, every instruction
+import static j2asm.Cond.*;     // E NE L LE G GE (signed)   B BE A AE (unsigned)   S NS
+import static j2asm.R64.*;      // RAX RCX RDX RBX RSI RDI R8 .. R15
+import static j2asm.R32.*;      // EAX .. R15D: the 32-bit names. Writing one clears the upper half of the 64-bit register.
+import static j2asm.Xmm.*;      // XMM0 .. XMM15
+import static j2asm.Ymm.*;      // YMM0 .. YMM15
+import j2asm.*;                 // Label, Jit, Fn, Managed, AsmTrap, AsmError
+```
+
+## A function
+
+```java
+Fn<Call3<MemorySegment, MemorySegment, Long, Void>> f = fn(in(i32), out(i32), len(), retVoid, (a, b, n) -> {
+    var loop = new Label("loop"); var body = new Label("body"); var done = new Label("done");
+    return code(
+        block(xor(R10D, R10D)).jmp(loop),                                       // R10 is the index
+        block(loop).when(cmp(R10, n), AE, done).orElse(body),                   // the test comes first
+        block(body, mov(EAX, dword(a, R10)), mov(dword(b, R10), EAX), inc(R10)).jmp(loop),
+        block(done).ret()
+    ).given(a.has(n), b.has(n));                                                // the contract: both buffers hold at least n elements
+});
+```
+
+- Parameters, in order, at most four: `in(T)` a read-only buffer, `out(T)` a buffer you may write, `len()` a count (never negative), `int64()` any 64-bit integer, `float32()`. `T` is `i32`, `i64`, `f32` or `f64`. The lambda names them.
+- Result: `retI64` (what is in RAX), `retF32` (what is in XMM0), `retVoid`.
+- A block is `block(label, instructions...)` or `block(instructions...)`, and ends in exactly one exit: `.ret()`, `.jmp(label)` (also spelled `.goTo(label)`), `.trap()`, or `.when(cmp(x, y), CONDITION, ifTrue).orElse(ifFalse)`. The first block is where the function starts.
+- A branch must carry the instruction that sets its flags, as `.when(cmp(..), ..)` or `.when(test(..), ..)`, `dec(..)` and so on. After `inc` and `dec` only the signed conditions and E, NE compile (they leave the carry flag alone), so loops that count with `inc` test with `cmp`.
+- `cmov` goes beside the instruction that sets the flags: `on(cmp(RAX, y), cmov(G, RAX, y))` is "if rax > y then rax = y". `cmovg(RAX, y)`, `cmovl`, `cmove`, `cmovne`, `cmovb`, `cmova`, `cmovs`, `cmovns` and the others are the same thing.
+- `.given(a.has(n))` says buffer `a` holds at least `n` elements; `a.has(8)` says a fixed count. Every call is checked against it.
+
+## Registers
+
+The safety rules, in short: every access is proven inside its buffer; no pointer, and no number computed from one, is stored, returned or moved into a vector register (a pointer may still be compared, and the answer used, so the rule stops accidents, not a function written to find an address); every register is written before it is read.
+
+Use RAX, R10 and R11 freely: no parameter lives there. A parameter arrives in a register that depends on the system (Windows: RCX, RDX, R8, R9; Linux: RDI, RSI, RDX, RCX, R8, R9) and you refer to it by its name in the lambda, never by the register. R8 is free only when the function has fewer than 3 parameters, R9 only when it has fewer than 4. A `float32()` parameter sits in the XMM register of its position (XMM2 when it is the third parameter on Windows), so take YMM4 and YMM5 for your own vectors and scalars, and use only YMM0 to YMM5 in all: from YMM6 up the registers are callee-saved on Windows and a function that writes them is refused. Every register must be written before it is read, and a `float32()` parameter defines only the lowest lane of its vector register: the lanes above hold whatever the caller left, so `vmovups(ymmword(b, 0), YMM0)` of such a register is refused. Use it as a scalar (`vaddss(XMM4, XMM4, k)`, `vmovss(dword(b, 0), k)`) or spread it first: `vbroadcastss(YMM5, k)`. A scalar instruction leaves the lanes above lane 0 as they were in its first source, so a register built by `vmovss(XMM4, memory)` (which clears them) and then `vaddss(XMM4, XMM4, k)` is whole again, while `vaddss(XMM4, k, k)` is not. `mov(R10, 1L)` sets a 64-bit constant; `xor(R10D, R10D)` is the way to zero one.
+
+## Memory
+
+A memory operand is a pointer parameter, an element index, and the element size: `qword(a, i)` (8 bytes), `dword(a, i)` (4 bytes), `xmmword(a, i)` (4 floats), `ymmword(a, i)` (8 floats or ints). The index counts elements of that size, not bytes, and `dword(a, i, 3)` is element `i + 3`. A constant index is fine: `qword(a, 0)`.
+
+The verifier knows an index is in range only through a comparison of that register with a count that the contract ties to the buffer. So a loop tests `cmp(i, n)` before it reads, and a vector loop first asks whether eight more fit:
+
+```java
+block(head, lea(end, i, 8)).when(cmp(end, n), A, tail).orElse(more),     // fewer than 8 left? (unsigned compare)
+block(more, vmovups(YMM0, ymmword(a, i)), vaddps(YMM0, YMM0, ymmword(b, i)), vmovups(ymmword(c, i), YMM0), add(i, 8)).jmp(head),
+block(tail).when(cmp(i, n), AE, done).orElse(one),                        // the rest, one at a time
+block(one, vmovss(XMM0, dword(a, i)), vaddss(XMM0, XMM0, dword(b, i)), vmovss(dword(c, i), XMM0), inc(i)).jmp(tail),
+```
+
+Two more loop shapes are followed. The limit may be worked out first: `mov(R11, n), sub(R11, 8)` and then `.when(cmp(R11, R10), L, done)` leaves the loop when `i > n - 8`, so the body may read eight at `i`. And a loop over a constant range may test at its end when the buffer is declared with `.given(a.has(8))`: `inc(R11)` then `.when(cmp(R11, 8), B, loop)`. A loop that tests at its end over a count that may be 0 or not a multiple of the step is still refused; so is an unsigned compare (`B`, `A`) of `n - 8`, which wraps below zero, and an index worked out as `n - 1 - i` (nothing proves it stays inside).
+
+## Instructions there are
+
+Integer, 64-bit (constants in `add`, `sub`, `cmp`, `and`, `or`, `xor`, `mov(R32, ..)` are `int`: `add(RAX, 1)`, never `1L`; only `mov(reg, long)` takes a 64-bit constant): `mov`, `lea(d, base, disp)`, `lea(d, base, index, scale, disp)`, `add`, `sub`, `and`, `or`, `xor`, `cmp`, `test`, `neg`, `not`, `inc`, `dec`, `shl`, `shr`, `sar` (by a constant), `imul(reg, reg)`, `imul(reg, constant)`, `imul(reg, reg, constant)`, `imul(reg, memory)`, `cmov`. A few of them exist for the 32-bit registers too (`mov`, `add`, `sub`, `xor`, `cmp`). A 32-bit load is zero-extended; `movsxd(R11, dword(a, i))` sign-extends it into a 64-bit register.
+Floats and vectors: `vmovups`, `vmovss`, `vaddps`, `vsubps`, `vmulps`, `vmaxps`, `vminps`, `vxorps`, `vhaddps`, `vfmadd231ps`, `vaddss`, `vsubss`, `vmulss`, `vfmadd231ss`, `vbroadcastss` (from memory, or from the low lane of an XMM register, such as a `float32()` parameter: `vbroadcastss(YMM5, k)`), `vextractf128`, `vaddss`, `vmulss`, `vfmadd231ss`. Adding up the eight lanes of a float vector: `vextractf128(XMM1, YMM0, 1), vaddps(XMM0, XMM0, XMM1), vhaddps(XMM0, XMM0, XMM0), vhaddps(XMM0, XMM0, XMM0)`.
+Integer vectors (256-bit forms need AVX2, 128-bit ones AVX): `vmovdqu`, `vpaddd`, `vpsubd`, `vpmulld`, `vpxor`, `vphaddd`, `vpbroadcastd` (from memory or an XMM register), `vextracti128`, and the moves between a general and a vector register: `vmovd(XMM0, EAX)`, `vmovd(EAX, XMM0)`, `vpextrd(EAX, XMM0, lane)`. Adding up the eight int lanes of YMM0 into EAX: `vextracti128(XMM1, YMM0, 1), vpaddd(XMM0, XMM0, XMM1), vphaddd(XMM0, XMM0, XMM0), vphaddd(XMM0, XMM0, XMM0), vmovd(EAX, XMM0)`, then `movsxd(RAX, EAX)` if you want a long. No extra buffer is needed.
+What is not there is refused by javac, not guessed: use a scalar loop, or a different instruction.
+
+## Calling it from Java
+
+A `Fn` is only a declaration, usually a static field: it has no `call` method and cannot be called. Link it first, and call what comes back:
+
+```java
+static final Fn<Call2<MemorySegment, Long, Long>> SUM = ...;                        // a declaration
+try (var jit = new Jit(); var arena = Arena.ofConfined()) {
+    var sum = jit.link(SUM);                                                       // now it can be called
+    long s = sum.call(segment, (long) n);
+    var dot = jit.link(DOT, Dot.class).of(a, b, (long) n);                          // or through an interface of yours
+}
+```
+
+```java
+try (var jit = new Jit(); var arena = Arena.ofConfined()) {
+    var call = jit.link(f);                                   // Call3<MemorySegment, MemorySegment, Long, Void>
+    var in = arena.allocate(JAVA_INT, n); var out = arena.allocate(JAVA_INT, n);
+    call.call(in, out, (long) n);                             // buffers are native memory segments, counts are long
+}
+```
+
+- A `Jit` owns the code; closing it frees the code, and a function called after that throws `IllegalStateException`.
+- Heap arrays (`MemorySegment.ofArray(array)`) only work through `jit.linkCritical(f)`; `jit.link(f)` wants native memory (an `Arena`), or copy with `arena.allocate(bytes).copyFrom(MemorySegment.ofArray(array))`.
+- `jit.link(f, MyIface.class)` (any `Fn`, e.g. `jit.link(DOT, Dot.class)`) links through an interface of your own with primitive types: `interface Dot { float of(MemorySegment a, MemorySegment b, long n); }`.
+- `jit.linkAnywhere(f)` and `Managed.link(f)` (Java carries out each instruction, slow, never crashes) run it where the processor lacks the instructions.
+- `.trap()` becomes an `AsmTrap` exception when it runs. A call whose buffer is shorter than the contract, a negative count, or a read-only buffer given to an `out` parameter throws `IllegalArgumentException`.
+- The JDK's foreign memory API of JDK 22 and later: `Arena.ofConfined()`, `arena.allocate(JAVA_LONG, count)`, `segment.getAtIndex(JAVA_LONG, i)`, `segment.setAtIndex(..)`, `segment.toArray(JAVA_FLOAT)`. `allocateArray` does not exist.

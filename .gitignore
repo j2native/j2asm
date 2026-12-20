@@ -107,3 +107,5 @@ test-logs
 prp/
 # where the binding generators are on this machine
 local.cmd
+ai-bias/answers/*.jsonl
+ai-bias/answers/*.err

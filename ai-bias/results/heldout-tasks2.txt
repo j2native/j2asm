@@ -1,0 +1,104 @@
+== min1-tasks2.txt: 11 of 23 right
+31
+      -> REFUSED: AsmError: not proven safe: body: mov rdx, qword ptr [rcx+r10*8]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access
+36
+      -> REFUSED: AsmError: not proven safe: body: mov r11, qword ptr [rcx+r10*8]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access
+43
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymm0, ymmword ptr [rcx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access vbody: vaddps ymm0, ymm0, ymmword ptr [rdx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access vbody: vmovups ymmword ptr [rdx+r10*4], ymm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss xmm0, dword ptr [rcx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vaddss xmm0, xmm0, dword ptr [rdx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss dword ptr [rdx+r10*4], xmm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access
+44
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymm0, ymmword ptr [rcx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access vbody: vmulps ymm0, ymm0, ymmword ptr [rdx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access vbody: vmovups ymmword ptr [r8+r10*4], ymm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss xmm0, dword ptr [rcx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmulss xmm0, xmm0, dword ptr [rdx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss dword ptr [r8+r10*4], xmm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access
+45
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymm0, ymmword ptr [rdx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access vbody: vmovups ymmword ptr [r8+r10*4], ymm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vaddss xmm1, xmm0, dword ptr [rdx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss dword ptr [r8+r10*4], xmm1: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access
+46
+      -> COMPILE: cannot find symbol  symbol:   method vmovaps(j2asm.Xmm,j2asm.Xmm)
+47
+      -> COMPILE: cannot find symbol  symbol:   method vmovdqu(j2asm.Ymm,j2asm.VMem<j2asm.Ymm>)
+48
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymm0, ymmword ptr [rcx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access vbody: vmovups ymmword ptr [rdx+r10*4], ymm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss xmm0, dword ptr [rcx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss dword ptr [rdx+r10*4], xmm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access
+50
+      -> COMPILE: method given in class j2asm.Body cannot be applied to given types;  required: j2asm.Pre[]
+51
+      -> COMPILE: cannot find symbol  symbol:   variable Mode
+52
+      -> COMPILE: cannot find symbol  symbol:   method close()
+53
+      -> REFUSED: IllegalArgumentException: argument 1 is a heap segment (made with MemorySegment.ofArray): jit.link wants native memory. Use jit.linkCritical(fn) to pass arrays, or copy into an Arena: arena.allocate(bytes).copyFrom(segment)
+== min2-tasks2.txt: 6 of 23 right
+31
+      -> REFUSED: AsmError: not proven safe: body: mov rcx, qword ptr [rcx+r10*8]: rcx is used as a pointer into argument 1 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)
+32
+      -> REFUSED: AsmError: not proven safe: body: mov rcx, qword ptr [rcx+r10*8]: rcx is used as a pointer into argument 1 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)
+34
+      -> REFUSED: AsmError: not proven safe: body: mov rcx, qword ptr [rcx+r10*8]: rcx is used as a pointer into argument 1 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)
+35
+      -> REFUSED: AsmError: not proven safe: body: mov rcx, qword ptr [rcx+r10*8]: rcx is used as a pointer into argument 1 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there) body: mov qword ptr [rcx+r10*8], rcx: rcx is used as a pointer into argument 1 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)
+36
+      -> REFUSED: AsmError: not proven safe: body: mov rcx, qword ptr [rcx+r10*8]: rcx is used as a pointer into argument 1 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)
+37
+      -> REFUSED: AsmError: not proven safe: body: mov rcx, qword ptr [rcx+r10*8]: rcx is used as a pointer into argument 1 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)
+43
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymm0, ymmword ptr [rdx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access vbody: vaddps ymm0, ymm0, ymmword ptr [rcx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access vbody: vmovups ymmword ptr [rdx+r10*4], ymm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss xmm0, dword ptr [rdx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vaddss xmm0, xmm0, dword ptr [rcx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss dword ptr [rdx+r10*4], xmm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access
+44
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymm0, ymmword ptr [rcx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access vbody: vmulps ymm0, ymm0, ymmword ptr [rdx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access vbody: vmovups ymmword ptr [r8+r10*4], ymm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss xmm0, dword ptr [rcx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmulss xmm0, xmm0, dword ptr [rdx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss dword ptr [r8+r10*4], xmm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access
+45
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymm2, ymmword ptr [rdx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access vbody: vmovups ymmword ptr [r8+r10*4], ymm2: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss xmm2, dword ptr [rdx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss dword ptr [r8+r10*4], xmm2: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access
+46
+      -> COMPILE: cannot find symbol  symbol:   method vmovhlps(j2asm.Xmm,j2asm.Xmm,j2asm.Xmm)
+47
+      -> COMPILE: cannot find symbol  symbol:   method vmovdqu(j2asm.Ymm,j2asm.VMem<j2asm.Ymm>)
+48
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymm0, ymmword ptr [rcx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access vbody: vmovups ymmword ptr [rdx+r10*4], ymm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss xmm0, dword ptr [rcx+r10*4]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss dword ptr [rdx+r10*4], xmm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access
+49
+      -> REFUSED: AsmError: not proven safe: body: mov rax, qword ptr [rcx+r10*8]: rcx is used as a pointer into argument 1 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)
+50
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymmword ptr [rdx+r10*4], ymm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access tbody: vmovss dword ptr [rdx+r10*4], xmm0: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access
+51
+      -> COMPILE: cannot find symbol  symbol:   variable Mode
+52
+      -> COMPILE: cannot find symbol  symbol:   method allocateArray(java.lang.foreign.ValueLayout.OfLong,long[])
+53
+      -> COMPILE: cannot find symbol  symbol:   method allocateArray(java.lang.foreign.ValueLayout.OfLong,long[])
+== min3-tasks2.txt: 12 of 23 right
+31
+      -> REFUSED: AsmError: not proven safe: body: mov rcx, qword ptr [rcx+r10*8]: rcx is used as a pointer into argument 1 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)
+36
+      -> REFUSED: AsmError: not proven safe: body: mov r11, qword ptr [rcx+r10*8]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access
+37
+      -> REFUSED: AsmError: not proven safe: body: mov r11, qword ptr [rcx+r10*8]: nothing is known about the index r10: the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access
+44
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymmword ptr [r8+r10*4], ymm0: argument 3 has no declared length: add .given(p.has(..)) tbody: vmovss dword ptr [r8+r10*4], xmm0: argument 3 has no declared length: add .given(p.has(..))
+45
+      -> WRONG: n=1 k=2.0: wanted [-5.0], got [-14.0]
+46
+      -> COMPILE: cannot find symbol  symbol:   method vmovhlps(j2asm.Xmm,j2asm.Xmm,j2asm.Xmm)
+47
+      -> COMPILE: cannot find symbol  symbol:   method vmovdqu(j2asm.Ymm,j2asm.VMem<j2asm.Ymm>)
+49
+      -> REFUSED: AsmError: not proven safe: body: mov rdx, qword ptr [rdx+r10*8]: rdx is used as a pointer into argument 2 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)
+51
+      -> COMPILE: cannot find symbol  symbol:   variable Fallback
+52
+      -> COMPILE: cannot find symbol  symbol:   method close()
+53
+      -> REFUSED: IllegalArgumentException: argument 1 is a heap segment (made with MemorySegment.ofArray): jit.link wants native memory. Use jit.linkCritical(fn) to pass arrays, or copy into an Arena: arena.allocate(bytes).copyFrom(segment)
+== gui1-tasks2.txt: 23 of 23 right
+== gui2-tasks2.txt: 23 of 23 right
+== gui3-tasks2.txt: 23 of 23 right
+== per task (. right, C compile, R refused, W wrong, T throws, M missing)
+31 R R R . . .   Smallest of longs
+32 . R . . . .   Count equal longs
+34 . R . . . .   Negate longs
+35 . R . . . .   Add to each long, in place
+36 R R R . . .   Sum of absolute values
+37 . R R . . .   Index of the largest
+43 R R . . . .   Add floats into the second
+44 R R R . . .   Multiply floats
+45 R R W . . .   Add a float to each, with vectors
+46 C C C . . .   Dot product of floats
+47 C C C . . .   Subtract ints
+48 R R . . . .   Square floats
+49 . R R . . .   Larger of two, elementwise
+50 C R . . . .   Fill floats
+51 C C C . . .   Return the dot product of a and b (the same length) by calling DOT, in scope, linked so that it runs on any processor, in the fallback mode where Java carries out each instruction when the processor lacks the instructions
+52 C C C . . .   Link SUM (in scope), call it once on data, close what you linked, then call it again
+53 R C R . . .   Return the sum of data[i] for every i in indexes that is inside the array, by calling CHECKED (in scope: a buffer of long, an index and a count; it traps with an AsmTrap when the index is outside), ignoring the indexes that trap.

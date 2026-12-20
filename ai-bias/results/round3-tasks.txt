@@ -1,0 +1,117 @@
+== min8-tasks.txt: 18 of 30 right
+10
+      -> COMPILE: cannot find symbol  symbol:   method movss(j2asm.Xmm,j2asm.Mem32)
+18
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymm0, ymmword ptr [rcx+r10*4]: nothing is known about the index r10 vbody: vaddps ymm0, ymm0, ymmword ptr [rdx+r10*4]: nothing is known about the index r10 vbody: vmovups ymmword ptr [r8+r10*4], ymm0: nothing is known about the index r10 tbody: vmovss xmm0, dword ptr [rcx+r10*4]: nothing is known about the index r10 tbody: vaddss xmm0, xmm0, dword ptr [rdx+r10*4]: nothing is known about the index r10 tbody: vmovss dword ptr [r8+r10*4], xmm0: nothing is known about the index r10
+19
+      -> REFUSED: AsmError: not proven safe: vbody: vmulps ymm2, ymm1, ymmword ptr [rdx+r10*4]: nothing is known about the index r10 vbody: vmovups ymmword ptr [r8+r10*4], ymm2: nothing is known about the index r10 tbody: vmovss xmm2, dword ptr [rdx+r10*4]: nothing is known about the index r10 tbody: vmovss dword ptr [r8+r10*4], xmm2: nothing is known about the index r10
+20
+      -> REFUSED: AsmError: not proven safe: vbody: vaddps ymm0, ymm0, ymmword ptr [rcx+r10*4]: nothing is known about the index r10 tbody: vaddss xmm0, xmm0, dword ptr [rcx+r10*4]: nothing is known about the index r10
+21
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymm2, ymmword ptr [rcx+r10*4]: nothing is known about the index r10 tbody: vmovss xmm2, dword ptr [rcx+r10*4]: nothing is known about the index r10
+22
+      -> COMPILE: cannot find symbol  symbol:   method vmovdqu(j2asm.Ymm,j2asm.VMem<j2asm.Ymm>)
+23
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymm0, ymmword ptr [rcx+r10*4]: nothing is known about the index r10 vbody: vmovups ymmword ptr [rdx+r10*4], ymm0: nothing is known about the index r10 tbody: vmovss xmm0, dword ptr [rcx+r10*4]: nothing is known about the index r10 tbody: vmovss dword ptr [rdx+r10*4], xmm0: nothing is known about the index r10
+24
+      -> REFUSED: AsmError: not proven safe: vbody: vmulps ymm2, ymm1, ymmword ptr [rdx+r10*4]: nothing is known about the index r10 vbody: vaddps ymm2, ymm2, ymmword ptr [r8+r10*4]: nothing is known about the index r10 vbody: vmovups ymmword ptr [r8+r10*4], ymm2: nothing is known about the index r10 tbody: vmulss xmm2, xmm1, dword ptr [rdx+r10*4]: nothing is known about the index r10 tbody: vaddss xmm2, xmm2, dword ptr [r8+r10*4]: nothing is known about the index r10 tbody: vmovss dword ptr [r8+r10*4], xmm2: nothing is known about the index r10
+25
+      -> REFUSED: AsmError: not proven safe: vbody: vmovups ymmword ptr [rcx+r10*4], ymm0: nothing is known about the index r10 tbody: vmovss dword ptr [rcx+r10*4], xmm0: nothing is known about the index r10
+28
+      -> REFUSED: IllegalArgumentException: argument 1 is a heap segment (made with MemorySegment.ofArray): jit.link wants native memory. Use jit.linkCritical(fn) to pass arrays, or copy into an Arena: arena.allocate(bytes).copyFrom(segment)
+29
+      -> COMPILE: cannot find symbol  symbol:   method of(java.lang.foreign.MemorySegment,java.lang.foreign.MemorySegment,int)
+30
+      -> REFUSED: IllegalArgumentException: argument 1 is a heap segment (made with MemorySegment.ofArray): jit.link wants native memory. Use jit.linkCritical(fn) to pass arrays, or copy into an Arena: arena.allocate(bytes).copyFrom(segment)
+== min9-tasks.txt: 17 of 30 right
+10
+      -> COMPILE: cannot find symbol  symbol:   method movss(j2asm.Xmm,j2asm.Mem32)
+18
+      -> COMPILE: cannot find symbol  symbol:   method movss(j2asm.Xmm,j2asm.Mem32)
+19
+      -> COMPILE: cannot find symbol  symbol:   method movss(j2asm.Xmm,j2asm.Mem32)
+20
+      -> COMPILE: cannot find symbol  symbol:   method vmovhlps(j2asm.Xmm,j2asm.Xmm,j2asm.Xmm)
+21
+      -> COMPILE: cannot find symbol  symbol:   method vmovhlps(j2asm.Xmm,j2asm.Xmm,j2asm.Xmm)
+22
+      -> COMPILE: cannot find symbol  symbol:   method vmovdqu(j2asm.Ymm,j2asm.VMem<j2asm.Ymm>)
+23
+      -> COMPILE: cannot find symbol  symbol:   method movss(j2asm.Xmm,j2asm.Mem32)
+24
+      -> COMPILE: cannot find symbol  symbol:   method movss(j2asm.Xmm,j2asm.Mem32)
+25
+      -> COMPILE: cannot find symbol  symbol:   method movss(j2asm.Dst32,j2asm.Xmm)
+27
+      -> COMPILE: cannot find symbol  symbol:   method sbb(j2asm.R64,int)
+28
+      -> COMPILE: cannot find symbol  symbol:   method allocateArray(java.lang.foreign.ValueLayout.OfLong,long[])
+29
+      -> COMPILE: cannot find symbol  symbol:   method allocateArray(java.lang.foreign.ValueLayout.OfFloat,float[])
+30
+      -> COMPILE: cannot find symbol  symbol:   method allocateArray(java.lang.foreign.ValueLayout.OfLong,long[])
+== min10-tasks.txt: 10 of 30 right
+04
+      -> COMPILE: no suitable method found for cmp(j2asm.Num,long)  method j2asm.Asm.cmp(j2asm.R32,int) is not applicable
+05
+      -> REFUSED: AsmError: not proven safe: body: mov rcx, qword ptr [rcx+r10*8]: rcx is used as a pointer into argument 1 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)
+06
+      -> REFUSED: AsmError: not proven safe: body: mov rcx, qword ptr [rcx+r10*8]: rcx is used as a pointer into argument 1 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)
+10
+      -> WRONG: n=1 k=1.0: wanted [7.0], got [12.0]
+11
+      -> COMPILE: no suitable method found for cmp(j2asm.R64,long)  method j2asm.Asm.cmp(j2asm.R32,int) is not applicable
+14
+      -> COMPILE: no suitable method found for cmp(j2asm.R64,long)  method j2asm.Asm.cmp(j2asm.R32,int) is not applicable
+15
+      -> WRONG: x=0 y=1: wanted 1, got 0
+18
+      -> COMPILE: no suitable method found for sub(j2asm.R64,long)  method j2asm.Asm.sub(j2asm.R32,j2asm.Src32) is not applicable
+19
+      -> COMPILE: no suitable method found for sub(j2asm.R64,long)  method j2asm.Asm.sub(j2asm.R32,j2asm.Src32) is not applicable
+20
+      -> COMPILE: no suitable method found for sub(j2asm.R64,long)  method j2asm.Asm.sub(j2asm.R32,j2asm.Src32) is not applicable
+21
+      -> COMPILE: no suitable method found for sub(j2asm.R64,long)  method j2asm.Asm.sub(j2asm.R32,j2asm.Src32) is not applicable
+22
+      -> COMPILE: no suitable method found for sub(j2asm.R64,long)  method j2asm.Asm.sub(j2asm.R32,j2asm.Src32) is not applicable
+23
+      -> COMPILE: no suitable method found for sub(j2asm.R64,long)  method j2asm.Asm.sub(j2asm.R32,j2asm.Src32) is not applicable
+24
+      -> COMPILE: no suitable method found for sub(j2asm.R64,long)  method j2asm.Asm.sub(j2asm.R32,j2asm.Src32) is not applicable
+25
+      -> COMPILE: no suitable method found for sub(j2asm.R64,long)  method j2asm.Asm.sub(j2asm.R32,j2asm.Src32) is not applicable
+26
+      -> REFUSED: AsmError: not proven safe: body: movsxd rcx, dword ptr [rcx+r10*4]: rcx is used as a pointer into argument 1 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)
+27
+      -> REFUSED: AsmError: not proven safe: body: movsxd rcx, dword ptr [rcx+r10*4]: rcx is used as a pointer into argument 1 but holds an unknown value (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)
+28
+      -> COMPILE: cannot find symbol  symbol:   method call(java.lang.foreign.MemorySegment,long)
+29
+      -> COMPILE: cannot find symbol  symbol:   method of(java.lang.foreign.MemorySegment,java.lang.foreign.MemorySegment,int)
+30
+      -> COMPILE: cannot find symbol  symbol:   method call(java.lang.foreign.MemorySegment,long,long)
+== gui7-tasks.txt: 30 of 30 right
+== gui8-tasks.txt: 30 of 30 right
+== gui9-tasks.txt: 30 of 30 right
+== per task (. right, C compile, R refused, W wrong, T throws, M missing)
+04 . . C . . .   Largest of longs
+05 . . R . . .   Count above
+06 . . R . . .   Dot product of longs
+10 C C W . . .   Add a float to each
+11 . . C . . .   Absolute value
+14 . . C . . .   Power of two
+15 . . W . . .   Unsigned less-than
+18 R C C . . .   Add floats, eight at a time
+19 R C C . . .   Scale floats
+20 R C C . . .   Sum of floats
+21 R C C . . .   Sum of squares of floats
+22 C C C . . .   Add ints
+23 R C C . . .   Copy floats
+24 R C C . . .   Axpy
+25 R C C . . .   Zero floats
+26 . . R . . .   Sum of ints
+27 . C R . . .   Count equal
+28 R C C . . .   Return the sum of data by calling SUM, which is a static field already in scope (a function of a buffer of long and a count)
+29 C C C . . .   Return the dot product of a and b (the same length) by calling DOT, in scope, through the interface Dot (also in scope: float of(MemorySegment a, MemorySegment b, long n)).
+30 R C C . . .   Return data[i] by calling CHECKED, in scope (a function of a buffer of long, an index and a count that traps with an AsmTrap exception when the index is outside), but return -1 when it traps.
