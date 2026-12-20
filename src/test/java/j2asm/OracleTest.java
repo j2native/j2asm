@@ -44,12 +44,28 @@ class OracleTest {
 			case 3 -> new Op.Store8(b, new Imm(rnd.nextInt(384) - 128)); default -> new Op.Store16(w, new Imm(rnd.nextInt(98304) - 32768));
 		};
 	}
+	static final V[] SMALL = Arrays.copyOfRange(V.values(), V.VPAND.ordinal(), V.values().length);
+	/** Byte and 16-bit vectors, logic, and the 64-bit moves. */
+	Op smallVectors() {
+		var m = new Operand.WriteV<Object>(addr()); var q = new Operand.Write64(addr()); var d = new Operand.Write32(addr()); var b = new Operand.Write8(addr()); var w = new Operand.Write16(addr());
+		var wide = rnd.nextBoolean();
+		Vec<?> va = wide ? y() : x(), vb = wide ? y() : x(), vc = wide ? y() : x();
+		return switch (rnd.nextInt(20)) {
+			case 0 -> new Op.Widen(pick(Widening.values()), va, x());
+			case 1 -> { var op = pick(Widening.values()); yield new Op.WidenLoad(op, va, op.bytes(wide) == 16 ? m : op.bytes(wide) == 8 ? q : d); }
+			case 2 -> new Op.Spread(va, rnd.nextBoolean() ? b : w); case 3 -> new Op.SpreadX(1 + rnd.nextInt(2), va, x());
+			case 4, 5 -> { var op = pick(VShift.values()); yield new Op.ShiftV(op, va, vb, 1 + rnd.nextInt(op.bits - 1)); }
+			case 6, 7 -> new Op.Shufd(va, rnd.nextBoolean() ? vb : m, rnd.nextInt(256)); case 8 -> new Op.Perm128(y(), y(), rnd.nextBoolean() ? y() : m, rnd.nextInt(256));
+			case 9 -> new Op.MovqIn(x(), r()); case 10 -> new Op.MovqOut(r(), x()); case 11 -> new Op.MovqLoad(x(), q); case 12 -> new Op.MovqStore(q, x()); case 13 -> new Op.MovqCopy(x(), x());
+			default -> new Op.Arith(pick(SMALL), va, vb, rnd.nextBoolean() ? vc : m);
+		};
+	}
 	Op any() {
 		var q = new Operand.Write64(addr()); var d = new Operand.Write32(addr());
 		var wide = rnd.nextBoolean();
 		var m = new Operand.WriteV<Object>(addr());
 		Vec<?> va = wide ? y() : x(), vb = wide ? y() : x(), vc = wide ? y() : x();
-		return switch (rnd.nextInt(36)) {
+		return switch (rnd.nextInt(42)) {
 			case 0 -> new Op.Mov64(r(), pick(new Src64[] { r(), q, imm() })); case 1 -> new Op.Store64(q, rnd.nextBoolean() ? r() : imm());
 			case 2 -> new Op.Mov32(e(), pick(new Src32[] { e(), d, imm() })); case 3 -> new Op.Store32(d, rnd.nextBoolean() ? e() : imm());
 			case 4 -> new Op.MovImm(r(), rnd.nextBoolean() ? imm().v() : rnd.nextLong()); case 5 -> new Op.Lea(r(), addr());
@@ -62,7 +78,7 @@ class OracleTest {
 			case 20, 21 -> new Op.Scalar(pick(new V[] { V.VADDSS, V.VMULSS, V.VFMADD231SS, V.VSUBSS }), x(), x(), rnd.nextBoolean() ? x() : d);
 			case 22 -> new Op.Load(va, m); case 23 -> new Op.Store(m, va); case 24 -> new Op.Broadcast(va, d); case 25 -> new Op.LoadSs(x(), d); case 26 -> new Op.StoreSs(d, x());
 			case 27 -> rnd.nextBoolean() ? new Op.Cpuid() : new Op.Xgetbv();
-			case 32 -> integers(); case 33, 34 -> small();
+			case 32 -> integers(); case 33, 34 -> small(); case 35, 36, 37, 38, 39, 40, 41 -> smallVectors();
 			case 29 -> rnd.nextBoolean() ? new Op.ImulImm(r(), r(), rnd.nextBoolean() ? rnd.nextInt(200) - 100 : rnd.nextInt()) : rnd.nextBoolean() ? new Op.ImulM(r(), q) : new Op.Vzeroupper(); case 30 -> new Op.Movsxd(r(), rnd.nextBoolean() ? e() : d); case 31 -> new Op.BroadcastX(va, x());
 			default -> new Op.Extract128(x(), y(), rnd.nextInt(2));
 		};
@@ -70,7 +86,7 @@ class OracleTest {
 	@Test void sameBytesAsClang() throws Exception {
 		var dir = Files.createTempDirectory("j2asm");
 		var lines = new ArrayList<Line>();
-		for (var i = 0; i < 30000; i++) lines.add(any());
+		for (var i = 0; i < 40000; i++) lines.add(any());
 		var end = new Label(".Lend");
 		for (var i = 0; i < 16; i++) lines.add(new Ctl.Jcc(Cond.of(i), end));
 		lines.add(new Ctl.Jump(end));

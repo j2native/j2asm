@@ -169,6 +169,7 @@ final class Transfer {
 			case Op.Movzx(var d, var m) -> { access(s, m.addr(), m.bytes(), false); s.g[d.code()] = Val.ANY; }
 			case Op.Store8(var d, var x) -> { if (x instanceof Reg8 r) stored(read(s, R64.values()[r.code()])); access(s, d.addr(), 1, true); } // one byte of a pointer is refused like a whole one
 			case Op.Store16(var d, var x) -> { if (x instanceof Reg16 r) stored(read(s, R64.values()[r.code()])); access(s, d.addr(), 2, true); }
+			case Op.Widen _, Op.WidenLoad _, Op.Spread _, Op.SpreadX _, Op.ShiftV _, Op.Shufd _, Op.Perm128 _, Op.MovqIn _, Op.MovqOut _, Op.MovqLoad _, Op.MovqStore _, Op.MovqCopy _ -> throw Op.noRule(ins);
 			case Op.Group g -> throw new IllegalStateException("a group is lowered first");
 		}
 	}

@@ -53,6 +53,7 @@ final class Machine {
 		for (var i = 0; i < s.byteSize() / 4; i++) x[i] = s.get(JAVA_INT_UNALIGNED, i * 4L);
 		return x;
 	}
+	int[] lanes(VSrc<?> s, boolean wide) { return switch (s) { case Vec<?> r -> get(r.asReg()); case VMem<?> m -> lanes(at(m.addr(), wide ? 32 : 16, false)); }; }
 	void leaks(boolean pointer) { if (pointer) throw fault("stores a pointer, or a number computed from one, to memory"); }
 	/** One byte, or 16 bits, read as an unsigned number. */
 	static int narrow(MemorySegment s) { return s.byteSize() == 1 ? s.get(JAVA_BYTE, 0) & 0xff : s.get(JAVA_SHORT_UNALIGNED, 0) & 0xffff; }
@@ -195,6 +196,18 @@ final class Machine {
 			case Op.Movzx(var d, var m) -> number(d.code(), narrow(at(m.addr(), m.bytes(), false)));
 			case Op.Store8(var d, var s) -> { var x = source(s); at(d.addr(), 1, true).set(JAVA_BYTE, 0, (byte) x); }
 			case Op.Store16(var d, var s) -> { var x = source(s); at(d.addr(), 2, true).set(JAVA_SHORT_UNALIGNED, 0, (short) x); }
+			case Op.Widen(var op, var d, var s) -> v[d.asReg().code()] = SmallLanes.widen(op, get((Reg) s), d.wide());
+			case Op.WidenLoad(var op, var d, var m) -> v[d.asReg().code()] = SmallLanes.widen(op, lanes(at(m.addr(), op.bytes(d.wide()), false)), d.wide());
+			case Op.Spread(var d, var m) -> v[d.asReg().code()] = SmallLanes.spread(narrow(at(m.addr(), m.bytes(), false)), m.bytes(), d.wide());
+			case Op.SpreadX(var size, var d, var s) -> v[d.asReg().code()] = SmallLanes.spread(get((Reg) s)[0], size, d.wide());
+			case Op.ShiftV(var op, var d, var s, var n) -> v[d.asReg().code()] = SmallLanes.shift(op, get(s.asReg()), n, d.wide());
+			case Op.Shufd(var d, var s, var order) -> v[d.asReg().code()] = SmallLanes.shufd(lanes(s, d.wide()), order, d.wide());
+			case Op.Perm128(var d, var a, var b, var pick) -> v[d.code()] = SmallLanes.perm128(get((Reg) a), lanes(b, true), pick);
+			case Op.MovqIn(var d, var s) -> { var x = get(s); v[d.code()] = new int[] { (int) x, (int) (x >>> 32), 0, 0, 0, 0, 0, 0 }; }
+			case Op.MovqOut(var d, var s) -> { var x = get((Reg) s); number(d.code(), x[0] & 0xffffffffL | (long) x[1] << 32); }
+			case Op.MovqLoad(var d, var m) -> v[d.code()] = lanes(at(m.addr(), 8, false));
+			case Op.MovqStore(var m, var s) -> { var x = get((Reg) s); at(m.addr(), 8, true).set(JAVA_LONG_UNALIGNED, 0, x[0] & 0xffffffffL | (long) x[1] << 32); }
+			case Op.MovqCopy(var d, var s) -> v[d.code()] = Arrays.copyOf(Arrays.copyOf(get((Reg) s), 2), 8);
 			case Op.Group x -> throw new IllegalStateException("a group is lowered first");
 		}
 	}

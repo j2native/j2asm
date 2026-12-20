@@ -62,6 +62,18 @@ final class Print {
 			case Op.LoadSs(var d, var m) -> t("vmovss", d, m);
 			case Op.StoreSs(var m, var s) -> t("vmovss", m, s);
 			case Op.Extract128(var d, var s, var half) -> t("vextractf128", d, s, half);
+			case Op.Widen(var w, var d, var s) -> t(w.name(), d, s);
+			case Op.WidenLoad(var w, var d, var m) -> t(w.name(), d, m instanceof VMem<?> ? operand(m, false) : m); // less wide than the register beside it
+			case Op.Spread(var d, var m) -> t(m.bytes() == 1 ? "vpbroadcastb" : "vpbroadcastw", d, m);
+			case Op.SpreadX(var size, var d, var s) -> t(size == 1 ? "vpbroadcastb" : "vpbroadcastw", d, s);
+			case Op.ShiftV(var k, var d, var s, var n) -> t(k.name(), d, s, n);
+			case Op.Shufd(var d, var s, var order) -> t("vpshufd", d, s, order);
+			case Op.Perm128(var d, var a, var b, var pick) -> t("vperm2i128", d, a, b, pick);
+			case Op.MovqIn(var d, var s) -> t("vmovq", d, s);
+			case Op.MovqOut(var d, var s) -> t("vmovq", d, s);
+			case Op.MovqLoad(var d, var m) -> t("vmovq", d, m);
+			case Op.MovqStore(var m, var s) -> t("vmovq", m, s);
+			case Op.MovqCopy(var d, var s) -> t("vmovq", d, s);
 			case Op.Group g -> t(op((Op) g.setter()) + " ..");
 		};
 	}

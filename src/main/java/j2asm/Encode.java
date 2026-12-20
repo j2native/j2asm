@@ -112,6 +112,26 @@ final class Encode {
 			case Op.LoadSs(var d, var m) -> e.vexRM(2, 1, false, false, 0x10, d.code(), 0, m.addr());
 			case Op.StoreSs(var m, var s) -> e.vexRM(2, 1, false, false, 0x11, s.code(), 0, m.addr());
 			case Op.Extract128(var d, var s, var half) -> { e.vexRR(1, 3, false, true, 0x19, s.code(), 0, d.code()); e.b(half); }
+			case Op.Widen(var w, var d, var s) -> e.vexRR(1, 2, false, d.wide(), w.opc, d.asReg().code(), 0, s.code());
+			case Op.WidenLoad(var w, var d, var m) -> e.vexRM(1, 2, false, d.wide(), w.opc, d.asReg().code(), 0, m.addr());
+			case Op.Spread(var d, var m) -> e.vexRM(1, 2, false, d.wide(), m.bytes() == 1 ? 0x78 : 0x79, d.asReg().code(), 0, m.addr());
+			case Op.SpreadX(var size, var d, var s) -> e.vexRR(1, 2, false, d.wide(), size == 1 ? 0x78 : 0x79, d.asReg().code(), 0, s.code());
+			case Op.ShiftV(var k, var d, var s, var n) -> { e.vexRR(1, 1, false, d.wide(), k.opc, k.ext, d.asReg().code(), s.asReg().code()); e.b(n); }
+			case Op.Shufd(var d, var s, var order) -> {
+				switch (s) { case Vec<?> r -> e.vexRR(1, 1, false, d.wide(), 0x70, d.asReg().code(), 0, r.asReg().code()); case VMem<?> m -> e.vexRM(1, 1, false, d.wide(), 0x70, d.asReg().code(), 0, m.addr()); }
+				e.b(order);
+			}
+			case Op.Perm128(var d, var a, var b, var pick) -> {
+				switch (b) { case Vec<?> r -> e.vexRR(1, 3, false, true, 0x46, d.code(), a.code(), r.asReg().code()); case VMem<?> m -> e.vexRM(1, 3, false, true, 0x46, d.code(), a.code(), m.addr()); }
+				e.b(pick);
+			}
+			case Op.MovqIn(var d, var s) -> e.vexRR(1, 1, true, false, 0x6E, d.code(), 0, s.code());
+			case Op.MovqOut(var d, var s) -> e.vexRR(1, 1, true, false, 0x7E, s.code(), 0, d.code());
+			case Op.MovqLoad(var d, var m) -> e.vexRM(2, 1, false, false, 0x7E, d.code(), 0, m.addr());
+			case Op.MovqStore(var m, var s) -> e.vexRM(1, 1, false, false, 0xD6, s.code(), 0, m.addr());
+			case Op.MovqCopy(var d, var s) -> { // the store form turned round saves a byte when only the source is a high register, and clang uses it
+				if (s.code() >= 8 && d.code() < 8) e.vexRR(1, 1, false, false, 0xD6, s.code(), 0, d.code()); else e.vexRR(2, 1, false, false, 0x7E, d.code(), 0, s.code());
+			}
 			case Op.Group g -> throw new IllegalStateException("a group is lowered first");
 		}
 	}

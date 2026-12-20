@@ -18,7 +18,13 @@ final class Lanes {
 			case VPSUBD -> a - b;
 			case VPMULLD -> a * b;
 			case VPADDD -> a + b;
-			case VHADDPS, VPHADDD -> throw new IllegalStateException("not lane by lane");
+			case VPAND -> a & b;
+			case VPOR -> a | b;
+			case VPANDN -> ~a & b;
+			case VPMAXSD -> Math.max(a, b);
+			case VPMINSD -> Math.min(a, b);
+			case VHADDPS, VPHADDD, VPADDB, VPSUBB, VPAVGB, VPSADBW, VPMAXUB, VPMINUB, VPADDW, VPSUBW, VPMULLW, VPMADDWD, VPMADDUBSW, VPACKSSDW, VPACKUSWB,
+				VPUNPCKLBW, VPUNPCKHBW, VPUNPCKLWD, VPUNPCKHWD, VPUNPCKLDQ, VPUNPCKHDQ, VPSHUFB -> throw new IllegalStateException("not lane by lane");
 		};
 	}
 	static void arith(Machine m, Op.Arith i) {
@@ -26,7 +32,9 @@ final class Lanes {
 		if ((i.op() == V.VXORPS || i.op() == V.VPXOR) && i.a() == i.b()) { m.v[d] = new int[8]; return; }
 		var old = i.op().accumulates() ? m.get(i.d().asReg()) : new int[8];
 		var a = m.get(i.a().asReg());
-		var b = switch (i.b()) { case Vec<?> r -> m.get(r.asReg()); case VMem<?> x -> m.lanes(m.at(x.addr(), i.d().wide() ? 32 : 16, false)); };
+		var b = m.lanes(i.b(), i.d().wide());
+		var small = SmallLanes.arith(i.op(), a, b, i.d().wide());
+		if (small != null) { m.v[d] = small; return; }
 		var out = new int[8]; // an xmm instruction clears the upper half
 		for (var k = 0; k < (i.d().wide() ? 8 : 4); k++) {
 			if (i.op() != V.VHADDPS && i.op() != V.VPHADDD) { out[k] = one(i.op(), old[k], a[k], b[k]); continue; }
