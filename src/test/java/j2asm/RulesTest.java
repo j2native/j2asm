@@ -83,6 +83,8 @@ class RulesTest {
 		// a scalar result inherits what its first source (the accumulator for the fused ones) has above lane 0
 		refused(why, fn(float32(), out(i32), retVoid, (k, b) -> code(block(vaddss(XMM4, k, k), vmovdqu(ymmword(b, 0), YMM4)).ret()).given(b.has(8))));
 		refused(why, fn(float32(), in(f32), out(i32), retVoid, (k, a, b) -> code(block(vmovss(XMM4, dword(a, 0)), vfmadd231ss(k, XMM4, XMM4), vmovdqu(ymmword(b, 0), YMM0)).ret()).given(a.has(1), b.has(8))));
+		// and a vector that is added to keeps every lane it had
+		refused(why, fn(float32(), out(f32), retVoid, (k, b) -> code(block(vxorps(YMM4, YMM4, YMM4), vfmadd231ps(YMM0, YMM4, YMM4), vmovups(ymmword(b, 0), YMM0)).ret()).given(b.has(8))));
 		// what is allowed: the lowest lane alone, a broadcast, a register that something wrote whole, a scalar built on one that was
 		for (var f : List.<Fn<?>>of(
 			fn(float32(), out(f32), retVoid, (k, b) -> code(block(vbroadcastss(YMM5, k), vmovups(ymmword(b, 0), YMM5)).ret()).given(b.has(8))),

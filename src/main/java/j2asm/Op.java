@@ -88,7 +88,13 @@ sealed interface Op extends Line {
 	 */
 	default List<Reg> readsWhole() {
 		return switch (this) {
-			case Arith i -> (i.op == V.VXORPS || i.op == V.VPXOR) && i.a == i.b ? List.of() : i.b instanceof Vec<?> r ? List.of(i.a.asReg(), r.asReg()) : List.of(i.a.asReg());
+			case Arith i -> {
+				if ((i.op == V.VXORPS || i.op == V.VPXOR) && i.a == i.b) yield List.of(); // zero, whatever it held
+				var out = new ArrayList<Reg>(List.of(i.a.asReg()));
+				if (i.op.accumulates()) out.add(i.d.asReg());
+				if (i.b instanceof Vec<?> r) out.add(r.asReg());
+				yield out;
+			}
 			case Store i -> List.of(i.s.asReg()); case StoreDq i -> List.of(i.s.asReg());
 			case Extract128 i -> List.of(i.s); case ExtractI128 i -> List.of(i.s); case Pextrd i -> List.of(i.s);
 			case Mov64 _, MovImm _, Store64 _, Mov32 _, Store32 _, Lea _, Not _, Cpuid _, Xgetbv _, Alu64 _, AluM64 _, Alu32 _, Test _, Neg _, Bump _, Shift _, Imul _, ImulImm _, ImulM _, Cmov _, Movsxd _, Vzeroupper _,
