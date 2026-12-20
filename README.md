@@ -6,6 +6,8 @@ x86-64 machine code written as a typed Java list. The Java compiler checks the g
 
 Part of [j2native](https://github.com/j2native), beside [j2llvm](https://github.com/j2native/j2llvm).
 
+A short guide for a person or an AI assistant is [j2asm_guide.md](j2asm_guide.md). It was measured: Claude Haiku, a small model, wrote all 30 tasks of [ai-bias](ai-bias) right on the first try in each of three runs with the guide, and 23 more tasks that had been kept back right in each of three runs, with nothing compiled in between. Without the guide the same model wrote 10 to 18 of the 30 right. A function that reverses a buffer cannot be written yet, so no task asks for it. Every answer is in [ai-bias](ai-bias).
+
 ```java
 import static j2asm.Asm.*;
 import static j2asm.Cond.*;
@@ -104,5 +106,7 @@ The ideas are not new. Typed Assembly Language (Morrisett and others) gave assem
 - 20,000 random instructions must encode to the same bytes as clang's assembler.
 - About 40 snippets of wrong assembly must be refused by javac, and some 30 wrong functions by the verifier, for the stated reason.
 - Random functions (30,000 per build, `-Dj2asm.fuzz=` for more): whatever the verifier accepts must run in managed mode without a fault, and give the same result and memory on the processor.
+
+In December 2026 an independent review tried to break the check. It found no function that reads or writes outside its buffers. It did find two faults in the version before this one: `xgetbv` with a wrong register number could end the JVM, and the upper lanes of a float parameter counted as written, so leftovers of the JVM could be stored into your buffer. Both are fixed, each with a test.
 
 This is strong evidence, not a proof. In its first days the verifier had two holes, both from its own arithmetic overflowing on numbers near 2^63, and the random test missed them because its constants were small. Both are closed, and the test now uses such numbers.

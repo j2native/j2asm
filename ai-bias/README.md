@@ -18,3 +18,5 @@ Claude Haiku, 2026-12-20, one answer per task, nothing compiled and no file read
 - Tasks 61 to 67 (the tasks that gaps in the library had replaced or avoided; one run each way): without the guide 3 of 7, with it 6 of 7 (the miss is a model error: float subtraction written with the integer `sub`).
 
 Most of the first gain came from two README examples, not from the names. The first version of the guide was not kept as a file before it was edited. Reversing a buffer cannot be written (the verifier cannot follow `n - 1 - i`), so no task asks for it.
+
+The figures above are those of each round, graded against the library as it was then. Graded again against the library as it is now, the same answers of the last no-guide runs score 26, 18 and 10 of 30 (tasks 1 to 30) and 15, 6 and 12 of 23 (tasks 31 to 53), because instructions added since are ones those answers used; the guided runs score the same.
