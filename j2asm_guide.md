@@ -5,12 +5,13 @@ j2asm writes x86-64 machine code as a typed Java list. You declare a function, g
 ## Imports
 
 ```java
-import static j2asm.Asm.*;      // fn, code, block, in, out, len, int64, float32, retI64, retF32, retVoid, i32, i64, f32, qword, dword, ymmword, every instruction
+import static j2asm.Asm.*;      // fn, code, block, in, out, len, int64, float32, retI64, retF32, retVoid, i8, i16, i32, i64, f32, byte_, word, dword, qword, ymmword, every instruction
 import static j2asm.Cond.*;     // E NE L LE G GE (signed)   B BE A AE (unsigned)   S NS
 import static j2asm.R64.*;      // RAX RCX RDX RBX RSI RDI R8 .. R15
 import static j2asm.R32.*;      // EAX .. R15D: the 32-bit names. Writing one clears the upper half of the 64-bit register.
 import static j2asm.Xmm.*;      // XMM0 .. XMM15
 import static j2asm.Ymm.*;      // YMM0 .. YMM15
+import static j2asm.Reg8.*;     // AL .. R15B, and j2asm.Reg16.* (AX .. R15W): only as what a byte or 16-bit store takes
 import j2asm.*;                 // Label, Jit, Fn, Managed, AsmTrap, AsmError
 ```
 
@@ -28,7 +29,7 @@ Fn<Call3<MemorySegment, MemorySegment, Long, Void>> f = fn(in(i32), out(i32), le
 });
 ```
 
-- Parameters, in order, at most four: `in(T)` a read-only buffer, `out(T)` a buffer you may write, `len()` a count (never negative), `int64()` any 64-bit integer, `float32()`. `T` is `i32`, `i64`, `f32` or `f64`. The lambda names them.
+- Parameters, in order, at most four: `in(T)` a read-only buffer, `out(T)` a buffer you may write, `len()` a count (never negative), `int64()` any 64-bit integer, `float32()`. `T` is `i8`, `i16`, `i32`, `i64`, `f32` or `f64`. `i8` and `i16` say only how large an element is; whether it is signed is up to the instruction that reads it. The lambda names them.
 - Result: `retI64` (what is in RAX), `retF32` (what is in XMM0), `retVoid`.
 - A block is `block(label, instructions...)` or `block(instructions...)`, and ends in exactly one exit: `.ret()`, `.jmp(label)` (also spelled `.goTo(label)`), `.trap()`, or `.when(cmp(x, y), CONDITION, ifTrue).orElse(ifFalse)`. The first block is where the function starts.
 - A branch must carry the instruction that sets its flags, as `.when(cmp(..), ..)` or `.when(test(..), ..)`, `dec(..)` and so on. After `inc` and `dec` only the signed conditions and E, NE compile (they leave the carry flag alone), so loops that count with `inc` test with `cmp`.
@@ -43,7 +44,9 @@ Use RAX, R10 and R11 freely: no parameter lives there. A parameter arrives in a 
 
 ## Memory
 
-A memory operand is a pointer parameter, an element index, and the element size: `qword(a, i)` (8 bytes), `dword(a, i)` (4 bytes), `xmmword(a, i)` (4 floats), `ymmword(a, i)` (8 floats or ints). The index counts elements of that size, not bytes, and `dword(a, i, 3)` is element `i + 3`. A constant index is fine: `qword(a, 0)`.
+A memory operand is a pointer parameter, an element index, and the element size: `qword(a, i)` (8 bytes), `dword(a, i)` (4 bytes), `xmmword(a, i)` (16 bytes: 4 floats), `ymmword(a, i)` (32 bytes: 8 floats or ints), `word(a, i)` (2 bytes), `byte_(a, i)` (1 byte; the underscore because `byte` is a Java word). The index counts elements of the buffer, not bytes, and `dword(a, i, 3)` is element `i + 3`. A constant index is fine: `qword(a, 0)`.
+
+Over a buffer of bytes (`i8`) or 16-bit numbers (`i16`) an operand may be wider than the element: it starts at element `i` and reaches the ones behind it. `qword(b, i)` over bytes is `b[i]` to `b[i + 7]`, so it needs `i + 8 <= n`, and `xmmword(b, i)` needs `i + 16 <= n`. A buffer may also be declared in larger elements than its content, which keeps one index for several buffers: with `y` two bytes and `out` eight bytes for each `u`, declare `in(i16)`, `out(i64)` and `in(i8)` and give all three the same `i` and `n`.
 
 The verifier knows an index is in range only through a comparison of that register with a count that the contract ties to the buffer. So a loop tests `cmp(i, n)` before it reads, and a vector loop first asks whether eight more fit:
 
@@ -56,11 +59,30 @@ block(one, vmovss(XMM0, dword(a, i)), vaddss(XMM0, XMM0, dword(b, i)), vmovss(dw
 
 Two more loop shapes are followed. The limit may be worked out first: `mov(R11, n), sub(R11, 8)` and then `.when(cmp(R11, R10), L, done)` leaves the loop when `i > n - 8`, so the body may read eight at `i`. And a loop over a constant range may test at its end when the buffer is declared with `.given(a.has(8))`: `inc(R11)` then `.when(cmp(R11, 8), B, loop)`. A loop that tests at its end over a count that may be 0 or not a multiple of the step is still refused; so is an unsigned compare (`B`, `A`) of `n - 8`, which wraps below zero, and an index worked out as `n - 1 - i` (nothing proves it stays inside).
 
+The rest of a row can also be done by one more vector turn over its last eight elements, some of them for the second time. It needs a row known to have at least eight: after `.when(cmp(n, 8), B, shortRow)` the loop body may be entered again at `n - 8`:
+
+```java
+block(wide, /* eight elements at i */ add(i, 8)).jmp(head),
+block(head, lea(R11, i, 8)).when(cmp(R11, n), BE, wide).orElse(last),     // eight more fit
+block(last).when(cmp(i, n), AE, done).orElse(again),
+block(again, mov(i, n), sub(i, 8)).jmp(wide),                             // the last eight, then i is n and the loop ends
+```
+
 ## Instructions there are
 
-Integer, 64-bit (constants in `add`, `sub`, `cmp`, `and`, `or`, `xor`, `mov(R32, ..)` are `int`: `add(RAX, 1)`, never `1L`; only `mov(reg, long)` takes a 64-bit constant): `mov`, `lea(d, base, disp)`, `lea(d, base, index, scale, disp)`, `add`, `sub`, `and`, `or`, `xor`, `cmp`, `test`, `neg`, `not`, `inc`, `dec`, `shl`, `shr`, `sar` (by a constant), `imul(reg, reg)`, `imul(reg, constant)`, `imul(reg, reg, constant)`, `imul(reg, memory)`, `cmov`. A few of them exist for the 32-bit registers too (`mov`, `add`, `sub`, `xor`, `cmp`). A 32-bit load is zero-extended; `movsxd(R11, dword(a, i))` sign-extends it into a 64-bit register.
+Integer, 64-bit (constants in `add`, `sub`, `cmp`, `and`, `or`, `xor`, `mov(R32, ..)` are `int`: `add(RAX, 1)`, never `1L`; only `mov(reg, long)` takes a 64-bit constant): `mov`, `lea(d, base, disp)`, `lea(d, base, index, scale, disp)`, `add`, `sub`, `and`, `or`, `xor`, `cmp`, `test`, `neg`, `not`, `inc`, `dec`, `shl`, `shr`, `sar` (by a constant), `imul(reg, reg)`, `imul(reg, constant)`, `imul(reg, reg, constant)`, `imul(reg, memory)`, `cmov`. A few of them exist for the 32-bit registers too (`mov`, `add`, `sub`, `xor`, `cmp`). A 32-bit load is zero-extended; `movsxd(R11, dword(a, i))` sign-extends it into a 64-bit register. Bytes and 16-bit numbers are read with `movzx(EAX, byte_(a, i))` and `movzx(EAX, word(a, i))`, which clear the rest of RAX, and stored from the low part of a register: `mov(byte_(b, i), AL)`, `mov(word(b, i), R10W)`, or a constant, `mov(byte_(b, i), 255)`. There is no other arithmetic on them: work in the 32-bit or 64-bit register.
 Floats and vectors: `vmovups`, `vmovss`, `vaddps`, `vsubps`, `vmulps`, `vmaxps`, `vminps`, `vxorps`, `vhaddps`, `vfmadd231ps`, `vaddss`, `vsubss`, `vmulss`, `vfmadd231ss`, `vbroadcastss` (from memory, or from the low lane of an XMM register, such as a `float32()` parameter: `vbroadcastss(YMM5, k)`), `vextractf128`, `vaddss`, `vmulss`, `vfmadd231ss`. Adding up the eight lanes of a float vector: `vextractf128(XMM1, YMM0, 1), vaddps(XMM0, XMM0, XMM1), vhaddps(XMM0, XMM0, XMM0), vhaddps(XMM0, XMM0, XMM0)`.
 Integer vectors (256-bit forms need AVX2, 128-bit ones AVX): `vmovdqu`, `vpaddd`, `vpsubd`, `vpmulld`, `vpxor`, `vphaddd`, `vpbroadcastd` (from memory or an XMM register), `vextracti128`, and the moves between a general and a vector register: `vmovd(XMM0, EAX)`, `vmovd(EAX, XMM0)`, `vpextrd(EAX, XMM0, lane)`. Adding up the eight int lanes of YMM0 into EAX: `vextracti128(XMM1, YMM0, 1), vpaddd(XMM0, XMM0, XMM1), vphaddd(XMM0, XMM0, XMM0), vphaddd(XMM0, XMM0, XMM0), vmovd(EAX, XMM0)`, then `movsxd(RAX, EAX)` if you want a long. No extra buffer is needed.
+Bytes and 16-bit numbers in vectors, for pixels and sound (the same needs; they take XMM or YMM registers alike, `vmovq` only XMM and `vperm2i128` only YMM; the last source may be memory, but not for shifts):
+- Wider: `vpmovzxbw` (bytes to 16 bits), `vpmovzxbd` (bytes to ints), `vpmovzxwd` (16 bits to ints), unsigned, from an XMM register or from memory. The memory is only as wide as what is read: `vpmovzxbw(YMM0, xmmword(a, i))`, `vpmovzxbd(YMM0, qword(a, i))`, `vpmovzxbd(XMM0, dword(a, i))`.
+- 16 bits: `vpaddw`, `vpsubw`, `vpmullw` (low half of the product), `vpmaddwd` (signed products added in pairs to ints: `a0*b0 + a1*b1`), `vpmaddubsw` (unsigned bytes of the first times signed bytes of the second, added in pairs). Bytes: `vpaddb`, `vpsubb`, `vpavgb`, `vpsadbw` (sum of differences). Additions wrap round.
+- Shifts by a constant: `vpsrlw`, `vpsraw`, `vpsllw` (1 to 15), `vpsrld`, `vpsrad`, `vpslld` (1 to 31), as in `vpsrad(YMM1, YMM0, 8)`.
+- Narrower: `vpackssdw` (ints to signed 16 bits), `vpackuswb` (signed 16 bits to bytes 0 to 255). Both hold a value that does not fit at the nearest one that does.
+- Interleaving: `vpunpcklbw`, `vpunpckhbw`, `vpunpcklwd`, `vpunpckhwd`, `vpunpckldq`, `vpunpckhdq`. Moving about: `vpshufb` (bytes by a mask), `vpshufd(YMM1, YMM0, 0x55)` (two bits for each int lane; 0x00 spreads the first), `vperm2i128(YMM2, YMM0, YMM1, 0x20)` (0x20 joins the low halves, 0x31 the high ones). **Packs, interleaves and shuffles work in each 128-bit half by itself**, so in YMM registers the result comes out in two halves that `vperm2i128` puts in order.
+- Logic, greatest and least: `vpand`, `vpor`, `vpandn` (not the first, and the second), `vpmaxsd`, `vpminsd` (signed ints), `vpmaxub`, `vpminub` (unsigned bytes).
+- 64 bits: `vmovq(XMM0, RAX)`, `vmovq(RAX, XMM0)`, `vmovq(XMM0, qword(a, i))`, `vmovq(qword(b, i), XMM0)`, `vmovq(XMM0, XMM1)`. One value in every lane: `vpbroadcastb`, `vpbroadcastw`, from memory or an XMM register.
+
+A constant for all lanes: `mov(EAX, 298), vmovd(XMM4, EAX), vpbroadcastd(YMM4, XMM4)`. With only YMM0 to YMM5 free, four constants fit in one register when each is spread just before its use: `vpshufd(YMM2, YMM4, 0x00)`, `0x55`, `0xAA`, `0xFF`. A complete example, YUV pixels to four bytes each, is `PixelRow.java` in the tests.
 What is not there is refused by javac, not guessed: use a scalar loop, or a different instruction.
 
 ## Calling it from Java

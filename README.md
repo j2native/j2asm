@@ -93,7 +93,8 @@ The ideas are not new. Typed Assembly Language (Morrisett and others) gave assem
 - Functions with more arguments than fit in registers (four on Windows), stack memory, and calls from assembly to other functions.
 - Loops that move a pointer instead of an index: the verifier follows `add(p, 16)`, but not a pointer that changes round a loop.
 - An index worked out from two others, such as `n - 1 - i` for a reversal: the verifier knows only facts of the shape x + c <= y between two values, and `i + j = n - 1` needs facts about a sum of two values, which it does not keep.
-- Integer vector instructions beyond the ones listed in `j2asm_guide.md`, such as `vpmaxsd`, `vpshufd`, `vpand`; AVX-512, ARM processors, macOS.
+- Vector registers 6 to 15 on Windows: the caller wants them back as they were, and nothing saves them yet.
+- Vector instructions beyond the ones listed in `j2asm_guide.md`, such as `vpmovsxwd` (signed numbers made wider), `vpmulhw`, `vpaddusb`, `vpcmpeqb`, `vinserti128`; `movsx`; AVX-512, ARM processors, macOS.
 - An end: nothing proves that a loop stops. Native code that never returns cannot be interrupted from Java, and under `linkCritical` it also holds up the garbage collector. `Managed` stops after a number of instructions.
 - The wrong result: the verifier proves that code stays inside its buffers, not that it computes what you meant.
 
@@ -103,9 +104,11 @@ The ideas are not new. Typed Assembly Language (Morrisett and others) gave assem
 
 ## How it is tested
 
-- 20,000 random instructions must encode to the same bytes as clang's assembler.
-- About 40 snippets of wrong assembly must be refused by javac, and some 30 wrong functions by the verifier, for the stated reason.
-- Random functions (30,000 per build, `-Dj2asm.fuzz=` for more): whatever the verifier accepts must run in managed mode without a fault, and give the same result and memory on the processor.
+- 40,000 random instructions must encode to the same bytes as clang's assembler.
+- More than 60 snippets of wrong assembly must be refused by javac, and some 60 wrong functions by the verifier, for the stated reason.
+- What the verifier believes about each instruction (what it reads, what it writes, how many bytes of memory it reaches) is compared with what the processor does, for 1,248 forms: one part of the input is changed at a time, and memory ends at a page that may not be touched.
+- 20,000 single accesses near the ends of a buffer: the verifier must accept exactly the ones that run without a fault.
+- Random functions (50,000 per build, `-Dj2asm.fuzz=` for more): whatever the verifier accepts must run in managed mode without a fault, and give the same result and memory on the processor.
 
 In December 2026 an independent review tried to break the check. It found no function that reads or writes outside its buffers. It did find two faults in the version before this one: `xgetbv` with a wrong register number could end the JVM, and the upper lanes of a float parameter counted as written, so leftovers of the JVM could be stored into your buffer. Both are fixed, each with a test.
 
