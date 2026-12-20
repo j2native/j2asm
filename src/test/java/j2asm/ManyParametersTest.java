@@ -140,19 +140,20 @@ class ManyParametersTest {
 		refused("declared in(..)", fn(int64(), int64(), int64(), int64(), in(i64), retVoid, (a, b, c, d, p) -> code(block(mov(new Operand.Write64(new Addr(p.reg(), null, 1, 0, p.region())), 5)).ret()).given(p.has(4))));
 		refused("holds only its lowest lane", fn(out(f32), int64(), int64(), int64(), float32(), retVoid, (o, b, c, d, k) -> code(block(vmovups(xmmword(o, 0), k)).ret()).given(o.has(4))));
 	}
-	/** A register that is free on one system and holds an argument on the other: written by its plain name it is refused, on both systems. */
+	/** A register that is free on one system and holds an argument on the other: what is written there by its own name may not be read as the argument, on both systems. */
 	@Test void plainNamesOfTakenRegisters() {
-		var r10 = "r10 holds argument 5 on Windows"; var r11 = "r11 holds argument 6 on Windows";
+		var r10 = "reads argument 5, but on Windows that lives in r10"; var r11 = "reads argument 6, but on Windows that lives in r11";
 		refused(r10, fn(int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e) -> code(block(mov(R10, 1L), mov(RAX, e)).ret())));
 		refused(r10, fn(in(i64), int64(), int64(), int64(), len(), retI64, (p, b, c, d, n) -> code(block(xor(R10D, R10D), mov(RAX, n)).ret())));
-		refused(r10, fn(int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e) -> { var l = new Label("l"); return code(block(mov(RAX, e)).when(sub(R10, 1), E, l).orElse(l), block(l).ret()); }));
+		refused("reads r10 by that name, and on Windows argument 5 is in it", fn(int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e) -> { var l = new Label("l"); return code(block(mov(RAX, e)).when(sub(R10, 1), E, l).orElse(l), block(l).ret()); }));
 		refused(r11, fn(int64(), int64(), int64(), int64(), float32(), int64(), retI64, (a, b, c, d, e, f) -> code(block(on(cmp(a, b), cmov(G, R11, a)), mov(RAX, f)).ret())));
-		refused("xmm4 holds argument 5 on Windows", fn(int64(), int64(), int64(), int64(), float32(), retF32, (a, b, c, d, k) -> code(block(vxorps(YMM4, YMM4, YMM4), vaddss(XMM0, k, k)).ret())));
-		refused("xmm5 holds argument 6 on Windows", fn(float32(), float32(), float32(), float32(), float32(), float32(), retF32, (a, b, c, d, e, f) -> code(block(vxorps(XMM5, XMM5, XMM5), vaddss(XMM0, f, f)).ret())));
-		refused("rsi holds argument 2 on Linux", fn(int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e) -> code(block(mov(RSI, e), mov(RAX, b)).ret()).saving(RSI)));
-		refused("rdi holds argument 2 on Linux", fn(float32(), int64(), int64(), int64(), int64(), retI64, (k, b, c, d, e) -> code(block(xor(EDI, EDI), mov(RAX, b)).ret()).saving(RDI)));
-		// through the name in the lambda they may be written; r11 is free with five parameters, the general registers when the fifth is a float, and saved ones always
+		refused("reads argument 5, but on Windows that lives in xmm4", fn(int64(), int64(), int64(), int64(), float32(), retF32, (a, b, c, d, k) -> code(block(vxorps(YMM4, YMM4, YMM4), vaddss(XMM0, k, k)).ret())));
+		refused("reads argument 6, but on Windows that lives in xmm5", fn(float32(), float32(), float32(), float32(), float32(), float32(), retF32, (a, b, c, d, e, f) -> code(block(vxorps(XMM5, XMM5, XMM5), vaddss(XMM0, f, f)).ret())));
+		refused("reads argument 2, but on Linux that lives in rsi", fn(int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e) -> code(block(mov(RSI, e), mov(RAX, b)).ret()).saving(RSI)));
+		refused("reads argument 2, but on Linux that lives in rdi", fn(float32(), int64(), int64(), int64(), int64(), retI64, (k, b, c, d, e) -> code(block(xor(EDI, EDI), mov(RAX, b)).ret()).saving(RDI)));
+		// through the name in the lambda they may be written; r11 is free with five parameters, the general registers when the fifth is a float, saved ones always, and any of them when the argument is done with
 		for (var f : List.<Fn<?>>of(
+			fn(int64(), int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e, g) -> code(block(mov(RAX, e), mov(R10, 5L), mov(R11, R10), add(RAX, R11)).ret())),
 			fn(int64(), int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e, g) -> code(block(dec(e), inc(g), mov(RAX, e), add(RAX, g)).ret())),
 			fn(int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e) -> code(block(mov(R11, e), mov(RAX, R11)).ret())),
 			fn(int64(), int64(), int64(), int64(), float32(), retI64, (a, b, c, d, k) -> code(block(mov(R10, a), mov(RAX, R10)).ret())),
@@ -162,7 +163,7 @@ class ManyParametersTest {
 	@Test void calledFromC() throws Exception {
 		var dir = Files.createTempDirectory("j2asm");
 		Fn<?> weigh = fn(int64(), int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e, f) -> code(block(mov(RBX, e), imul(RBX, RBX, 5), imul(RAX, f, 6), add(RAX, RBX), add(RAX, a), sub(RAX, d)).ret()).saving(RBX));
-		Fn<?> mixed = fn(in(f32), int64(), int64(), len(), float32(), float32(), retF32, (p, b, c, n, x, y) -> code(block(vmovss(XMM0, dword(p, 0)), vaddss(XMM0, XMM0, x), vsubss(XMM0, XMM0, y)).ret()).given(p.has(n), n.atLeast(1)));
+		Fn<?> mixed = fn(in(f32), int64(), int64(), len(), float32(), float32(), retF32, (p, b, c, n, x, y) -> code(block(vmovss(XMM3, dword(p, 0)), vaddss(XMM3, XMM3, x), vsubss(XMM0, XMM3, y)).ret()).given(p.has(n), n.atLeast(1)));
 		var files = new NativeFiles(Abi.host()).function("weigh", "weigh", weigh).function("mixed", "mixed", mixed).function("sum_of_four", "sumOfFour", sumOfFour());
 		Files.writeString(dir.resolve("f.s"), files.asm()); Files.writeString(dir.resolve("f.h"), files.header());
 		Files.writeString(dir.resolve("m.c"), String.join("\n", "#include <stdio.h>", "#include \"f.h\"", "int main(void) {", "float a[11], o[12]; for (int i = 0; i < 11; i++) a[i] = i; o[11] = -1;", "sum_of_four(a, a, a, a, o, 11);",

@@ -8,6 +8,7 @@ final class Transfer {
 	final Map<Region, Rule.Has> lengths;
 	List<String> errors;
 	String where = "", line = "";
+	List<Reg> seen;                  // when set, every register that an instruction reads is added here
 	Transfer(Map<Region, Rule.Has> lengths) { this.lengths = lengths; }
 	List<String> report() { return errors = new ArrayList<>(); }
 	void err(String m) { if (errors != null) errors.add(where + line + ": " + m); }
@@ -28,11 +29,12 @@ final class Transfer {
 
 	void stored(Val x) { if (x.pointer()) err("a pointer is stored to memory, where it could outlive the call"); }
 	Val read(State s, R64 r) {
+		if (seen != null) seen.add(r);
 		var x = s.g[r.code()];
 		if (x instanceof Unset) err(r.text() + " is read before anything was written to it");
 		return x;
 	}
-	void readV(State s, Reg r) { if (!s.v[r.code()]) err(r.text() + " is read before anything was written to it"); }
+	void readV(State s, Reg r) { if (seen != null) seen.add(r); if (!s.v[r.code()]) err(r.text() + " is read before anything was written to it"); }
 	Val read(State s, Src64 x) {
 		return switch (x) {
 			case Gpr64 r -> read(s, r.reg());
@@ -54,7 +56,7 @@ final class Transfer {
 		var base = read(s, a.base());
 		var index = a.index() == null ? Val.ZERO : read(s, a.index());
 		if (a.region() == null) return; // Raw: the author vouches for it
-		if (!(base instanceof To p)) { err(a.base().text() + " is used as a pointer into " + a.region() + " but holds " + (base instanceof Sum ? "a number" : base instanceof Unset ? "nothing" : "an unknown value") + " (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there; with five or six parameters in RAX and in registers named in saving(..))"); return; }
+		if (!(base instanceof To p)) { err(a.base().text() + " is used as a pointer into " + a.region() + " but holds " + (base instanceof Sum ? "a number" : base instanceof Unset ? "nothing" : "an unknown value") + " (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there; with five or six parameters R10 and R11 hold the fifth and sixth, so there in RAX and in registers named in saving(..))"); return; }
 		if (!p.r().equals(a.region())) { err(a.base().text() + " points into " + p.r() + ", not into " + a.region()); return; }
 		var rg = p.r();
 		if (store && !rg.writable()) { err("store through " + rg + ", which is declared in(..)"); return; }
