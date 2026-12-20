@@ -13,20 +13,24 @@ public final class Fn<C> {
 	final Build build;
 	Fn(List<P<?, ?>> params, Res<?> res, Build build) { this.params = params; this.res = res; this.build = build; }
 	Body body(Abi abi, List<Reg> regs) {
-		if (params.size() > 4) plainNames(regs);
+		if (params.size() > 4) plainNames();
 		return built(regs);
 	}
 	/**
-	 * r10, r11, xmm4 and xmm5 are free in every function of up to four parameters, and on Windows they hold the fifth and the sixth. A body that writes one
-	 * by its plain name would lose that argument on Windows and not on Linux, without a word, so it is refused on both. To find such a write the body is
-	 * built once more with these two arguments elsewhere: whatever still writes there used the plain name.
+	 * r10, r11, xmm4 and xmm5 are free in every function of up to four parameters, and on Windows they hold the fifth and the sixth; rsi and rdi may be had on
+	 * Windows by saving them, and on Linux they hold the first two. A body that writes one by its plain name would lose that argument on one system and not on
+	 * the other, without a word, so it is refused on both. To find such a write the body is built once more with every argument elsewhere: whatever still writes
+	 * there used the plain name.
 	 */
-	void plainNames(List<Reg> regs) {
-		var win = Abi.WIN64.assign(params); var apart = new ArrayList<>(regs);
-		for (var i = 4; i < win.size(); i++) apart.set(i, win.get(i) instanceof Xmm ? Xmm.values()[8 + i] : R64.values()[8 + i]);
-		for (var b : built(apart).blocks) for (var op : b.body) for (var w : op.writes()) for (var i = 4; i < win.size(); i++) {
-			var r = win.get(i);
-			if (w.code() == r.code() && (w instanceof Xmm || w instanceof Ymm) == r instanceof Xmm) throw new AsmError(r.text() + " holds argument " + (i + 1) + " on Windows and may not be written by that name (take rax, or a register named in saving(..)): " + Print.line(op));
+	void plainNames() {
+		var apart = new ArrayList<Reg>(); for (var i = 0; i < params.size(); i++) apart.add(params.get(i).kind == Kind.FLOAT32 ? Xmm.values()[8 + i] : List.of(R64.R8, R64.R9, R64.R12, R64.R13, R64.R14, R64.R15).get(i));
+		for (var b : built(apart).blocks) for (var op : b.body) for (var w : op.writes()) { plainName(op, w, Abi.WIN64, "Windows"); plainName(op, w, Abi.SYSV, "Linux"); }
+	}
+	void plainName(Op op, Reg written, Abi abi, String system) {
+		var regs = abi.assign(params);
+		for (var i = 0; i < regs.size(); i++) {
+			var r = regs.get(i); var held = abi == Abi.WIN64 ? i >= 4 : r == R64.RDI || r == R64.RSI;
+			if (held && written.code() == r.code() && (written instanceof Xmm || written instanceof Ymm) == r instanceof Xmm) throw new AsmError(r.text() + " holds argument " + (i + 1) + " on " + system + " and may not be written by that name (take rax, or rbx or r12 to r15 and name them in saving(..)): " + Print.line(op));
 		}
 	}
 	Body built(List<Reg> regs) {

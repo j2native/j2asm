@@ -140,7 +140,7 @@ class ManyParametersTest {
 		refused("declared in(..)", fn(int64(), int64(), int64(), int64(), in(i64), retVoid, (a, b, c, d, p) -> code(block(mov(new Operand.Write64(new Addr(p.reg(), null, 1, 0, p.region())), 5)).ret()).given(p.has(4))));
 		refused("holds only its lowest lane", fn(out(f32), int64(), int64(), int64(), float32(), retVoid, (o, b, c, d, k) -> code(block(vmovups(xmmword(o, 0), k)).ret()).given(o.has(4))));
 	}
-	/** The registers that smaller functions may use freely hold an argument here, on Windows only: written by their plain name they are refused, on both systems. */
+	/** A register that is free on one system and holds an argument on the other: written by its plain name it is refused, on both systems. */
 	@Test void plainNamesOfTakenRegisters() {
 		var r10 = "r10 holds argument 5 on Windows"; var r11 = "r11 holds argument 6 on Windows";
 		refused(r10, fn(int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e) -> code(block(mov(R10, 1L), mov(RAX, e)).ret())));
@@ -149,6 +149,8 @@ class ManyParametersTest {
 		refused(r11, fn(int64(), int64(), int64(), int64(), float32(), int64(), retI64, (a, b, c, d, e, f) -> code(block(on(cmp(a, b), cmov(G, R11, a)), mov(RAX, f)).ret())));
 		refused("xmm4 holds argument 5 on Windows", fn(int64(), int64(), int64(), int64(), float32(), retF32, (a, b, c, d, k) -> code(block(vxorps(YMM4, YMM4, YMM4), vaddss(XMM0, k, k)).ret())));
 		refused("xmm5 holds argument 6 on Windows", fn(float32(), float32(), float32(), float32(), float32(), float32(), retF32, (a, b, c, d, e, f) -> code(block(vxorps(XMM5, XMM5, XMM5), vaddss(XMM0, f, f)).ret())));
+		refused("rsi holds argument 2 on Linux", fn(int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e) -> code(block(mov(RSI, e), mov(RAX, b)).ret()).saving(RSI)));
+		refused("rdi holds argument 2 on Linux", fn(float32(), int64(), int64(), int64(), int64(), retI64, (k, b, c, d, e) -> code(block(xor(EDI, EDI), mov(RAX, b)).ret()).saving(RDI)));
 		// through the name in the lambda they may be written; r11 is free with five parameters, the general registers when the fifth is a float, and saved ones always
 		for (var f : List.<Fn<?>>of(
 			fn(int64(), int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e, g) -> code(block(dec(e), inc(g), mov(RAX, e), add(RAX, g)).ret())),
