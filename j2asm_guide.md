@@ -49,7 +49,7 @@ fn(int64(), int64(), retI64, (a, b) -> code(block(mov(RSI, 5L), mov(RAX, b)).ret
 fn(int64(), int64(), retI64, (a, b) -> code(block(mov(RAX, b), mov(RSI, 5L), add(RAX, RSI)).ret()).saving(RSI))  // fine: b is read first, from then on the register is yours
 ```
 
-Both systems are checked on every machine, and the message names the one where it goes wrong. The low part is the same register: reaching for an argument with `mov(byte_(p, 0), DL)` is refused, while `mov(RAX, a), mov(byte_(p, 0), AL)` stores the lowest byte of `a`. `float32()` parameters count apart on Linux: the first one is in XMM0 wherever it stands in the list. Two habits keep you clear of all this: your own values go into RAX, R10, R11 (as far as they are free, see above) and saved registers, and a float result goes into XMM0 last, after the last read of a float parameter.
+Both systems are checked on every machine, and the message names the one where it goes wrong. The low part is the same register: reaching for an argument with `mov(byte_(p, 0), DL)` is refused, while `mov(RAX, a), mov(byte_(p, 0), AL)` stores the lowest byte of `a`. `float32()` parameters count apart on Linux: the first one is in XMM0 wherever it stands in the list. The body is built several times, for both systems and once with its parameters in registers that no system uses, so it must give the same lines every time, and a helper that looks at a parameter's `reg()` must not throw for a register it does not know. Two habits keep you clear of all this: your own values go into RAX, R10, R11 (as far as they are free, see above) and saved registers, and a float result goes into XMM0 last, after the last read of a float parameter.
 
 ## Memory
 
