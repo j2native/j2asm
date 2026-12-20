@@ -177,13 +177,15 @@ final class Claims {
 	}
 
 	// ---- the check ----
-	static long functions, accepted, acceptedTouching, unsettled, runs, steps, facts, phiFacts, sums, faults, flagged, leaksSeen;
+	static long functions, accepted, acceptedTouching, unsettled, runs, steps, facts, phiFacts, sums, faults, flagged, leaksSeen, chance;
 	static long now; static Map<String, Integer> leakKinds = new TreeMap<>();
-	boolean leaked; long[] env; boolean[] known; Machine m; String trail = "";
+	long[] env; boolean[] known; Machine m; String trail = "";
 	final class Hole extends RuntimeException { Hole(String s) { super(s); } }
 	long val(int sym) { if (sym == 0) return 0; if (!known[sym]) throw new Hole("symbol " + Verifier.name(sym) + "#" + sym + " has no value yet"); return env[sym]; }
 	static boolean le(long x, long c, long y) { var s = x + c; if (((x ^ s) & (c ^ s)) < 0) return c < 0; return s <= y; }
 	void check(State s, String at, boolean leaks) {
+		point++;
+		if (twin) for (var x : suspects) if (x.point == point && (x.lane < 0 ? m.g[x.reg] == x.value : m.v[x.reg] != null && m.v[x.reg][x.lane] == x.value)) same.add(x);
 		for (var r = 0; r < 16; r++) {
 			var written = m.from[r] != Machine.UNSET;
 			switch (s.g[r]) {
@@ -198,13 +200,28 @@ final class Claims {
 		if ((s.flags & ~m.defined) != 0) throw new Hole(at + ": flags " + s.flags + " claimed, " + m.defined + " defined");
 		s.le.forEach((k, c) -> { facts++; if (State.left(k) >= 100 || State.right(k) >= 100) phiFacts++; if (!le(val(State.left(k)), c, val(State.right(k)))) throw new Hole(at + ": false fact " + Verifier.name(State.left(k)) + "(" + val(State.left(k)) + ") + " + c + " <= " + Verifier.name(State.right(k)) + "(" + val(State.right(k)) + ")"); });
 	}
-	/** The register holds an address inside a buffer, though the verifier calls it a plain number. */
+	/** A value that lies where an address could, though the verifier calls its register a plain number. Any number may lie there by chance, so it only becomes a leak when it moves with the buffers. */
+	record Suspect(long point, int reg, int lane, long value, String kind, String text) {}
+	final List<Suspect> suspects = new ArrayList<>(); final Set<Suspect> same = new HashSet<>(); boolean twin; long point;
+	void suspect(int reg, int lane, long value, String as, String text) {
+		if (twin || suspects.size() >= 64 || suspects.stream().anyMatch(x -> x.reg == reg && x.lane == lane && x.value == value)) return;
+		suspects.add(new Suspect(point, reg, lane, value, (m.now == null ? "entry" : m.now.getClass().getSimpleName()) + " -> " + as, text));
+	}
 	void half(String at) {
-		if (leaked) return;
-		for (var b : m.buffers) if (b != null && b.byteSize() < 1L << 40) for (var r = 0; r < 4; r++) if (m.v[r] != null) for (var x : m.v[r]) if (x == (int) b.address()) { leaked = true; leaksSeen++; leakKinds.merge((m.now == null ? "entry" : m.now.getClass().getSimpleName()) + " -> vector", 1, Integer::sum); return; }
+		for (var b : m.buffers) if (b != null && b.byteSize() < 1L << 40) for (var r = 0; r < 4; r++) if (m.v[r] != null) for (var k = 0; k < 8; k++) if (m.v[r][k] == (int) b.address()) suspect(r, k, m.v[r][k], "vector", at);
 	}
 	void leak(int r, String at, String as) {
-		for (var b : m.buffers) if (b != null && b.byteSize() < 1L << 40 && (m.g[r] >= b.address() - (1L << 33) && m.g[r] <= b.address() + b.byteSize() + (1L << 33) || m.g[r] == (int) b.address() || m.g[r] == (b.address() & 0xffffffffL))) { if (leaked) return; leaked = true; leaksSeen++; var kind = (m.now == null ? "entry" : m.now.getClass().getSimpleName()) + " -> " + as; if (leakKinds.merge(kind, 1, Integer::sum) == 1) if (!trail.isEmpty()) System.out.println(trail); System.out.println("seed " + now + " LEAK by " + kind + ": " + at + " r" + r + "=" + m.g[r] + " buffer at " + b.address() + "+" + b.byteSize()); return; }
+		for (var b : m.buffers) if (b != null && b.byteSize() < 1L << 40 && (m.g[r] >= b.address() - (1L << 33) && m.g[r] <= b.address() + b.byteSize() + (1L << 33) || m.g[r] == (int) b.address() || m.g[r] == (b.address() & 0xffffffffL)))
+			suspect(r, -1, m.g[r], as, at + " r" + r + "=" + m.g[r] + " buffer at " + b.address() + "+" + b.byteSize());
+	}
+	/** One run; if something in it looked like an address, the same run once more, with the same arguments and contents and every buffer elsewhere. */
+	boolean run(Verifier v, boolean ok) {
+		var again = rnd.nextLong(); rnd.setSeed(again); suspects.clear(); same.clear(); twin = false;
+		var ran = once(v, ok);
+		if (suspects.isEmpty()) return ran;
+		twin = true; rnd.setSeed(again); once(v, ok); twin = false; chance += same.size();
+		for (var x : suspects) if (!same.contains(x)) { leaksSeen++; if (leakKinds.merge(x.kind, 1, Integer::sum) == 1) { if (!trail.isEmpty()) System.out.println(trail); System.out.println("seed " + now + " LEAK by " + x.kind + ": " + x.text); } }
+		return ran;
 	}
 	long input(Kind k) {
 		if (k == Kind.COUNT) return p(5) ? Math.min(Math.abs(edge() >> 1), State.MAX) : p(8) ? List.of(State.MAX, State.MAX - 1, State.MAX - 8, (long) Integer.MAX_VALUE, 1L << 32, (1L << 32) + 5).get(i(6)) : i(p(2) ? 10 : 40);
@@ -213,7 +230,8 @@ final class Claims {
 	static final long[] BASE = { 0x1F3579BCE000L, 0x3A86421FD000L, 0x5C13D9A7B000L, 0x7B3E5A1C9000L, 0x6D0C2B1FE000L, 0x2C4D6E8FA000L };
 	MemorySegment scratch;
 	MemorySegment bytes(int width) { for (var k = 0; k < width; k += 4) scratch.set(ValueLayout.JAVA_INT, k, p(3) ? IMM[i(IMM.length)] : i(12)); return scratch.asSlice(0, width); }
-	boolean run(Verifier v, boolean ok) {
+	boolean once(Verifier v, boolean ok) {
+		point = 0;
 		var args = new long[params.size()];
 		for (var k = 0; k < args.length; k++) if (params.get(k).kind != Kind.POINTER) args[k] = input(params.get(k).kind);
 		m = new Machine(args.length); m.virtual = this::bytes;
@@ -221,11 +239,11 @@ final class Claims {
 		env = new long[100 + 16 * (body.blocks.size() + 1)]; known = new boolean[env.length];
 		for (var c : given) if (c instanceof Rule.Has h) {
 			var q = h.region(); var n = h.lenParam() < 0 ? h.count() : args[h.lenParam()]; if (n > (1L << 62) / q.elem()) return false;
-			var s = MemorySegment.ofAddress(BASE[q.param()] + 64L * i(1000)).reinterpret(Math.max(n, 0) * q.elem());
+			var s = MemorySegment.ofAddress(BASE[q.param()] + 64L * i(1000) + (twin ? 0x20012345000L : 0)).reinterpret(Math.max(n, 0) * q.elem());
 			m.pointer(regs.get(q.param()).code(), q.param(), q.writable() ? s : s.asReadOnly());
 		}
 		for (var k = 0; k < args.length; k++) if (params.get(k).kind != Kind.POINTER) { m.number(regs.get(k).code(), args[k]); env[Verifier.sym(k)] = args[k]; known[Verifier.sym(k)] = true; }
-		runs++; leaked = false;
+		runs++;
 		var b = 0; var leaks = true; var last = new StringBuilder("args " + Arrays.toString(args) + " path");
 		try {
 			for (var left = 300; left-- > 0;) {
@@ -262,6 +280,7 @@ final class Claims {
 	String text() { var s = new StringBuilder(); for (var l : Lower.lines(body, abi, -1)) s.append(l instanceof Ctl.Bind b ? b.l() + ":" : "\t" + Print.line(l, Label::toString)).append('\n'); return s.toString(); }
 
 	static long run(boolean many) {
+		leaksSeen = 0; leakKinds.clear(); // each kind of function answers for itself
 		var seed = Long.getLong("j2asm.seed", 1); var count = Long.getLong("j2asm.claims", 10000); var holes = 0; var maxHoles = 3;
 		try (var arena = Arena.ofConfined()) {
 			var scratch = arena.allocate(64, 8);
@@ -275,7 +294,7 @@ final class Claims {
 				catch (Hole h) { holes++; System.out.println("HOLE seed " + seed + " accepted=" + ok + ": " + h.getMessage() + "\n" + g.text()); }
 			}
 		}
-		System.out.printf("next seed %d: %,d functions (%,d accepted, %,d of them with memory, %,d not settled), %,d runs, %,d instructions; checked %,d facts (%,d about loop registers) and %,d sums; %,d faults, %,d of them flagged; holes %d; pointer taken for a number %,d %s%n", seed, functions, accepted, acceptedTouching, unsettled, runs, steps, facts, phiFacts, sums, faults, flagged, holes, leaksSeen, leakKinds);
+		System.out.printf("next seed %d: %,d functions (%,d accepted, %,d of them with memory, %,d not settled), %,d runs, %,d instructions; checked %,d facts (%,d about loop registers) and %,d sums; %,d faults, %,d of them flagged; holes %d; pointer taken for a number %,d %s, numbers that only looked like one %,d%n", seed, functions, accepted, acceptedTouching, unsettled, runs, steps, facts, phiFacts, sums, faults, flagged, holes, leaksSeen, leakKinds, chance);
 		return holes;
 	}
 }
