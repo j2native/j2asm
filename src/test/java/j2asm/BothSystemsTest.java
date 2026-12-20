@@ -26,8 +26,9 @@ class BothSystemsTest {
 	@Test void aCounterOutsideTheLambda() {
 		var next = new int[1];
 		Fn<Call1<MemorySegment, Long>> f = fn(in(i64), retI64, p -> code(block(mov(RAX, qword(p, next[0]++)), add(RAX, qword(p, next[0]++))).ret()).given(p.has(64)));
-		refused("the body came out different: in block 'b' it has 'mov rax, qword ptr [rcx", f); refused("no list, counter or iterator may lie outside the lambda", f);
+		refused("the body came out different: in block 'b' it has 'mov rax, qword ptr [rcx", f); refused("nothing outside the lambda may change between two builds, as a counter or an iterator does", f);
 		assertThrows(AsmError.class, () -> Managed.link(f)); try (var jit = new Jit()) { assertThrows(AsmError.class, () -> jit.link(f)); }
+		var table = new long[] { 5, 6 }; gives(19, fn(int64(), int64(), retI64, (a, b) -> code(block(mov(RAX, table[0]), mov(R10, table[1]), add(RAX, R10), add(RAX, a), add(RAX, b)).ret())), 1, 7); // what is only read may lie there
 	}
 	/** b is not needed any more when u is written. On Linux t and u are both rcx, one after the other, and neither is lost. */
 	@Test void twoValuesOneAfterTheOther() {
@@ -38,6 +39,11 @@ class BothSystemsTest {
 	@Test void theLowHalfOfAnArgument() {
 		gives(7, fn(int64(), int64(), retI64, (a, b) -> code(block(mov(EAX, R32.values()[b.reg().code()])).ret())), 1, 7);
 		gives(7, fn(int64(), int64(), retI64, (a, b) -> code(block(mov(EAX, low(b))).ret())), 1, 7);
+	}
+	/** What is written through the helper is written to b, on both systems. Where the parameters are in other registers the helper says eax, and that does not matter. */
+	@Test void anArgumentCutToItsLowHalf() {
+		gives(7, fn(int64(), int64(), retI64, (a, b) -> code(block(mov(R32.values()[b.reg().code()], R32.values()[b.reg().code()]), mov(RAX, b)).ret())), 1, 0x5_0000_0007L);
+		gives(7, fn(int64(), int64(), retI64, (a, b) -> code(block(mov(low(b), low(b)), mov(RAX, b)).ret())), 1, 0x5_0000_0007L);
 	}
 	/** r9 is free on Windows and r8 on Linux, so the first one is right on both. But Abi.host() names this machine in both builds, so on Linux the build for Windows has r8 as well. What to ask instead, the second one shows. */
 	@Test void aRegisterChosenByTheSystem() {

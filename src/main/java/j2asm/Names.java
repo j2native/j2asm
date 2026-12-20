@@ -8,16 +8,17 @@ import java.util.*;
  * written under the same name, on every path, where the call itself writes the parameters under theirs.
  * <p>
  * An instruction does not say by which name a register came into it. So the body is built for each system, and once more with the parameters in registers that
- * no system gives them. A name is the register on this system together with the one on the other. It is a parameter's when it is that parameter's register in
- * every build, and the body's own otherwise: rdx is rdx on both, and what a body chose by looking at where a parameter lies (reg() is public) may be r8 here and
- * rcx there.
+ * no system gives them. A name is the register on this system together with the one on the other. It is a parameter's when these two are where the two systems
+ * have that parameter, and the body's own otherwise: rdx is rdx on both, and what a body chose by looking at where a parameter lies (reg() is public) may be
+ * r8 here and rcx there. Nobody can name two different registers but by way of reg(), so a name that has both of a parameter's is meant for it. Only where the
+ * systems agree on the register, as for a first float in xmm0, does it take the third build to tell the parameter from the register's own name.
  * <p>
  * Why that is enough. Say a read finds on Windows what instruction x wrote last to its register there, and on Linux what instruction y did. Both wrote under the
  * name that is read, so each of them wrote both registers, and neither can have come before the other: x is y. So, step by step, both systems read the same
  * values, write the same and branch the same way. It takes the same instructions in every build, which same(..) sees to.
  * <p>
- * What was written under a parameter's name may also be read by an own name of the same two registers: a first float is in xmm0 on both systems, where a float
- * result goes as well. The other way round the argument is gone. That would be so on both systems alike, and it is refused, because it is a mistake.
+ * Where the systems agree on a parameter's register, what was written under the parameter's name may also be read by the register's own: a float result goes into
+ * xmm0 too. The other way round the argument is gone. That would be so on both systems alike, and it is refused, because it is a mistake.
  */
 final class Names {
 	/** Marks a name as a parameter's. Below it are five bits for the register on the other system and five for the one on this, vector registers from 16. */
@@ -87,7 +88,7 @@ final class Names {
 		}
 	}
 	private static AsmError changed(String how) {
-		return new AsmError("the body came out different: " + how + ". It must give the same lines whatever registers its parameters are in, and every time: no line and no constant may depend on reg(), and no list, counter or iterator may lie outside the lambda");
+		return new AsmError("the body came out different: " + how + ". It must give the same lines whatever registers its parameters are in, and every time. No line and no constant may depend on reg(): if the systems need different ones, write two functions and choose outside the lambda. And nothing outside the lambda may change between two builds, as a counter or an iterator does; a list that is only read may lie there");
 	}
 	/** Each block as text, with its exit as the last line and numbers for the blocks it goes to: what a label is called does not matter. */
 	private static List<List<String>> lines(Body body) {
@@ -139,7 +140,7 @@ final class Names {
 	}
 	private int name(Reg here, Reg second, Reg third) {
 		var own = number(here) | number(second) << 5;
-		for (var i = 0; i < parameters.length; i++) if (parameters[i] == (own | PARAMETER) && number(apart.get(i)) == number(third)) return parameters[i];
+		for (var i = 0; i < parameters.length; i++) if (parameters[i] == (own | PARAMETER) && (here(own) != there(own) || number(apart.get(i)) == number(third))) return parameters[i];
 		return own;
 	}
 	/** Operand by operand what an instruction reads, as the verifier sees it, and both operands of those that may be a zeroing. */

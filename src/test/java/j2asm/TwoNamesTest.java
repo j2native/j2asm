@@ -111,7 +111,7 @@ class TwoNamesTest {
 	/** Registers may differ from one build to the next. Nothing else may: not the number of lines, a constant, a condition, the block that is next, or the contract. */
 	@Test void aBodyThatComesOutDifferent() {
 		var n = new int[1]; assertTrue(assertThrows(AsmError.class, () -> asm(fn(int64(), retI64, a -> code(n[0]++ % 2 == 0 ? block(mov(RAX, a)).ret() : block(mov(RAX, a), inc(RAX)).ret())))).getMessage().contains("came out different"));
-		refused("in block 'b' it has 'mov rax, 1' for Windows and 'mov rax, 2' for Linux", fn(int64(), retI64, a -> code(block(mov(RAX, a.reg() == RCX ? 1L : 2L)).ret())));
+		refused("in block 'b' it has 'mov rax, 1' for Windows and 'mov rax, 2' for Linux. It must give the same lines", fn(int64(), retI64, a -> code(block(mov(RAX, a.reg() == RCX ? 1L : 2L)).ret())));
 		refused("in block 'b' it has 'ret' for Windows and 'mov rax, rcx' for Linux", fn(int64(), retI64, a -> { var s = new ArrayList<Straight>(); if (a.reg() != RCX) s.add(mov(RCX, a)); s.add(mov(RAX, RCX)); return code(block(s.toArray(Straight[]::new)).ret()); }));
 		refused("it has one contract for Windows and another one for Linux", fn(in(i64), retI64, p -> code(block(mov(RAX, qword(p, 0))).ret()).given(p.has(p.reg() == RCX ? 1 : 2))));
 		for (var target : List.of(false, true)) refused(target ? "'jl to block 2 or else 3' for Windows and 'jl to block 3 or else 2' for Linux" : "'jl to block 2 or else 3' for Windows and 'jg to block 2 or else 3' for Linux", fn(int64(), retI64, a -> {
