@@ -23,6 +23,10 @@ class FuzzTest {
 	R64 r() { return SCRATCH[rnd.nextInt(rnd.nextInt(12) == 0 ? SCRATCH.length : 3)]; } // mostly the registers the entry sets
 	int small() { return SMALL[rnd.nextInt(SMALL.length)]; }
 	long edge() { return EDGE[rnd.nextInt(EDGE.length)] * (rnd.nextInt(3) == 0 ? -1 : 1) + small(); }
+	/** Set for a function over bytes, 16-bit numbers or longs that uses the instructions on them; room is how many bytes the last guard promised. */
+	boolean tiny; int elem = 8, room;
+	static final int[] STEPS = { 1, 2, 4, 8, 16, 32 };
+	final RandomSmall narrow = new RandomSmall(rnd, this::r);
 
 	Ptr<El.I64> at(Rw<El.I64> p) { return rnd.nextInt(4) == 0 ? p.in(r()) : p; }
 	Rw<El.I64> to(Rw<El.I64> p) { return rnd.nextInt(4) == 0 ? p.in(r()) : p; }
@@ -31,6 +35,7 @@ class FuzzTest {
 		return switch (rnd.nextInt(6)) { case 0 -> test(r(), r()); case 1 -> cmp(number(n, x), small()); case 2 -> sub(r(), small()); default -> cmp(number(n, x), rnd.nextBoolean() ? n : number(n, x)); };
 	}
 	Straight straight(Rw<El.I64> p, Num n, Num x) {
+		if (tiny && rnd.nextInt(2) == 0) return (Straight) (rnd.nextInt(3) == 0 ? narrow.memory(MemOps.at(to(p), rnd.nextInt(3) == 0 ? null : number(n, x), small()), true, STEPS[rnd.nextInt(6)]) : narrow.registers());
 		return switch (rnd.nextInt(29)) {
 			case 0 -> mov(r(), number(n, x)); case 1 -> mov(r(), (long) small()); case 2 -> mov(r(), p); case 3 -> add(r(), small()); case 4 -> add(r(), 8 * small());
 			case 5 -> sub(r(), small()); case 6 -> inc(r()); case 7 -> dec(r()); case 8 -> lea(r(), r(), small()); case 9 -> xor(r(), r());
@@ -49,10 +54,11 @@ class FuzzTest {
 		guarded = rnd.nextInt(4) == 0 ? x : r();
 		if (rnd.nextInt(4) == 0) { // limit = n (or x) - step; compare an index with the limit, signed or not
 			var lim = r();
-			b = new OpenBlock(b.label, append(append(b.body, mov(lim, rnd.nextBoolean() ? n : x)), sub(lim, 1 + rnd.nextInt(9))));
+			var step = tiny ? STEPS[rnd.nextInt(6)] : 1 + rnd.nextInt(9); room = step * elem;
+			b = new OpenBlock(b.label, append(append(b.body, mov(lim, rnd.nextBoolean() ? n : x)), sub(lim, step)));
 			return b.when(cmp(guarded, lim), pick(List.of(Cond.L, Cond.LE, Cond.G, Cond.GE, Cond.B, Cond.A, Cond.BE, Cond.AE)), out);
 		}
-		var plus = rnd.nextInt(3) == 0 ? 1 + rnd.nextInt(3) : 0;
+		var plus = tiny ? rnd.nextInt(5) == 0 ? 0 : STEPS[rnd.nextInt(6)] : rnd.nextInt(3) == 0 ? 1 + rnd.nextInt(3) : 0; room = Math.max(plus, 1) * elem;
 		if (plus > 0) { // lea end, [i + plus]; cmp end, n; ja out
 			var end = r();
 			b = new OpenBlock(b.label, append(b.body, lea(end, guarded, plus)));
@@ -63,13 +69,17 @@ class FuzzTest {
 	static List<Straight> append(List<Straight> a, Straight s) { var x = new ArrayList<>(a); x.add(s); return x; }
 	Straight guardedUse(Rw<El.I64> p) {
 		var plus = rnd.nextInt(4) == 0 ? small() : 0;
+		if (tiny) return (Straight) narrow.memory(MemOps.at(p, guarded, plus), true, rnd.nextInt(4) == 0 ? 2 * room : room);
 		return switch (rnd.nextInt(3)) { case 0 -> mov(qword(p, guarded, plus), rnd.nextInt(50)); case 1 -> add(r(), qword(p, guarded, plus)); default -> mov(r(), qword(p, guarded, plus)); };
 	}
 
 	/** Random blocks; the entry sets most registers, so that reading them is usually allowed. */
 	Fn<Call3<MemorySegment, Long, Long, Long>> function() {
+		var mode = rnd.nextInt(5); var el = mode > 1 ? i64 : rnd.nextInt(5) == 0 ? i64 : rnd.nextBoolean() ? i8 : i16;
+		elem = el.size;
 		var seed = rnd.nextLong();
-		return fn(out(i64), len(), int64(), retI64, (p, n, x) -> {
+		return fn(Asm.<P<Rw<El.I64>, MemorySegment>>as(out(el)), len(), int64(), retI64, (p, n, x) -> {
+			tiny = mode < 2;
 			rnd.setSeed(seed); // the body is built once per assembly and must come out the same
 			var labels = new ArrayList<Label>();
 			for (var i = 0; i < 2 + rnd.nextInt(5); i++) labels.add(new Label("b" + i));
@@ -78,6 +88,7 @@ class FuzzTest {
 				var body = new ArrayList<Straight>();
 				if (blocks.isEmpty()) for (var r : List.of(RAX, R10, R11)) body.add(rnd.nextInt(8) == 0 ? mov(r, p) : rnd.nextBoolean() ? mov(r, rnd.nextInt(6) == 0 ? edge() : 0L) : mov(r, rnd.nextBoolean() ? n : x));
 				if (blocks.isEmpty()) guarded = null;
+				if (tiny && blocks.isEmpty()) for (var v = 0; v < 3; v++) if (rnd.nextInt(12) != 0) body.add(new Op.Arith(V.VPXOR, Ymm.values()[v], Ymm.values()[v], Ymm.values()[v]));
 				if (guarded != null && rnd.nextInt(5) != 0) {
 					body.add(guardedUse(p));
 					if (rnd.nextBoolean() && guarded instanceof R64 g) body.add(rnd.nextBoolean() ? inc(g) : add(g, 1 + rnd.nextInt(3)));
@@ -86,6 +97,7 @@ class FuzzTest {
 					body.add(vmovd(Xmm.XMM0, R32.values()[r().code()]));
 					body.add(rnd.nextBoolean() ? vmovd(R32.values()[r().code()], Xmm.XMM0) : vpextrd(R32.values()[r().code()], Xmm.XMM0, rnd.nextInt(4)));
 				}
+				if (tiny && blocks.size() == labels.size() - 1 && rnd.nextBoolean()) body.add(vmovq(RAX, Xmm.XMM0)); // so that the vectors show in the result
 				guarded = null;
 				var b = block(l, body.toArray(Straight[]::new));
 				var last = blocks.size() == labels.size() - 1;
@@ -94,19 +106,26 @@ class FuzzTest {
 					: rnd.nextInt(5) == 0 ? b.whenFlags(Cond.of(rnd.nextInt(16)), pick(labels)).orElse(labels.get(blocks.size() + 1))
 					: b.when(setter(n, x), Cond.of(rnd.nextInt(16)), pick(labels)).orElse(labels.get(blocks.size() + 1)));
 			}
-			return code(blocks.toArray(Block[]::new)).given(rnd.nextInt(4) == 0 ? p.has(2) : rnd.nextInt(6) == 0 ? p.has(x) : p.has(n), n.atLeast(rnd.nextInt(4) == 0 ? Math.min(edge(), 2) : rnd.nextInt(3)), x.atLeast(rnd.nextInt(4) == 0 ? rnd.nextInt(2) : Long.MIN_VALUE));
+			return code(blocks.toArray(Block[]::new)).given(rnd.nextInt(4) == 0 ? p.has(tiny ? 40 : 2) : rnd.nextInt(6) == 0 ? p.has(x) : p.has(n), n.atLeast(rnd.nextInt(4) == 0 ? Math.min(edge(), 2) : rnd.nextInt(3)), x.atLeast(rnd.nextInt(4) == 0 ? rnd.nextInt(2) : Long.MIN_VALUE));
 		});
 	}
-	record Outcome(Object result, List<Long> memory) {}
-	static Outcome run(Call3<MemorySegment, Long, Long, Long> f, MemorySegment s, long[] start, long x) {
-		MemorySegment.copy(start, 0, s, JAVA_LONG, 0, start.length);
+	record Outcome(Object result, java.nio.ByteBuffer memory) {}
+	Outcome run(Call3<MemorySegment, Long, Long, Long> f, MemorySegment s, byte[] start, long x) {
+		MemorySegment.copy(start, 0, s, JAVA_BYTE, 0, start.length);
 		Object r;
-		try { r = f.call(s, (long) start.length, x); } catch (AsmTrap t) { r = t.getMessage(); } catch (IllegalArgumentException broken) { r = "contract"; }
-		return new Outcome(r, Arrays.stream(s.toArray(JAVA_LONG)).boxed().toList());
+		try { r = f.call(s, (long) start.length / elem, x); } catch (AsmTrap t) { r = t.getMessage(); } catch (IllegalArgumentException broken) { r = "contract"; }
+		return new Outcome(r, java.nio.ByteBuffer.wrap(s.toArray(JAVA_BYTE)));
+	}
+	/** A buffer of random size and content: small numbers, or for bytes and 16-bit ones half of the time any at all. */
+	byte[] start() {
+		if (elem == 8) { var longs = rnd.longs(2 + rnd.nextInt(tiny ? 50 : 9), -3, 12).toArray(); return MemorySegment.ofArray(longs).toArray(JAVA_BYTE); }
+		var out = new byte[elem * (2 + rnd.nextInt(rnd.nextBoolean() ? 8 : 70))]; rnd.nextBytes(out);
+		if (rnd.nextBoolean()) for (var i = 0; i < out.length; i++) out[i] = (byte) (elem == 2 && i % 2 == 1 ? 0 : (out[i] & 15) - (elem == 1 ? 3 : 0));
+		return out;
 	}
 	@Test void whatIsAcceptedIsSafe() {
-		int accepted = 0, touching = 0, looping = 0, runs = 0, endless = 0, refused = 0, refusedAndFaulted = 0;
-		var total = Integer.getInteger("j2asm.fuzz", 30_000);
+		int accepted = 0, touching = 0, looping = 0, runs = 0, endless = 0, refused = 0, refusedAndFaulted = 0, narrowTouching = 0;
+		var total = Integer.getInteger("j2asm.fuzz", 50_000);
 		for (var i = 0; i < total; i++) {
 			var f = function();
 			var after = rnd.nextLong();
@@ -118,26 +137,27 @@ class FuzzTest {
 			try (var arena = Arena.ofConfined(); var jit = new Jit()) {
 				var nat = text == null ? null : jit.link(f);
 				rnd.setSeed(after);
-				if (text != null) { accepted++; if (text.contains("qword ptr")) touching++; }
+				if (text != null) { accepted++; if (text.contains(" ptr [")) { touching++; if (tiny) narrowTouching++; } }
 				else refused++;
 				for (var k = 0; k < 4; k++) {
-					var start = rnd.longs(2 + rnd.nextInt(9), -3, 12).toArray();
-					var x = switch (rnd.nextInt(4)) { case 0 -> rnd.nextLong(); case 1 -> -1L; default -> (long) rnd.nextInt(12); };
-					var s = arena.allocate(JAVA_LONG, start.length);
+					var start = start();
+					var x = switch (rnd.nextInt(4)) { case 0 -> rnd.nextLong(); case 1 -> -1L; default -> tiny ? start.length / elem - rnd.nextInt(3) : (long) rnd.nextInt(12); }; // for the small elements close to the count, where one too many shows
+					var s = arena.allocate(start.length, 8);
 					Outcome want;
 					try { want = run(managed, s, start, x); }
 					catch (AsmFault e) {
 						if (e.getMessage().startsWith("stopped after")) { endless++; break; }
 						if (text == null) { refusedAndFaulted++; break; }
-						throw new AssertionError("accepted, and then: " + e.getMessage() + "\nn=" + start.length + " x=" + x + "\n" + text, e);
+						throw new AssertionError("accepted, and then: " + e.getMessage() + "\nn=" + start.length / elem + " x=" + x + "\n" + text, e);
 					}
 					if (nat == null) continue;
 					runs++;
-					assertEquals(want, run(nat, s, start, x), "managed and native differ, n=" + start.length + " x=" + x + "\n" + text);
+					assertEquals(want, run(nat, s, start, x), "managed and native differ, n=" + start.length / elem + " x=" + x + "\n" + text);
 				}
 			}
 		}
-		System.out.println(total + " functions: " + accepted + " accepted, " + touching + " of them touching memory, " + runs + " runs native = managed, " + endless + " endless; " + refused + " refused, of which " + refusedAndFaulted + " really faulted in a few tries");
+		System.out.println(total + " functions: " + accepted + " accepted, " + touching + " of them touching memory (" + narrowTouching + " with the byte and 16-bit instructions), " + runs + " runs native = managed, " + endless + " endless; " + refused + " refused, of which " + refusedAndFaulted + " really faulted in a few tries");
+		assertTrue(narrowTouching > total / 200, "too few with the byte and 16-bit instructions");
 		assertTrue(touching > total / 100, "the generator makes too few interesting functions to prove anything");
 	}
 }

@@ -16,7 +16,7 @@ final class Claims {
 	static final int[] IMM = { 0, 1, 2, 3, 4, 7, 8, 9, 16, 17, 32, -1, -2, -8, 127, 128, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE + 1 };
 	static final Cond[] SIGNED = { Cond.L, Cond.LE, Cond.G, Cond.GE }, UNSIGNED = { Cond.B, Cond.BE, Cond.A, Cond.AE };
 	final Random rnd; final Abi abi;
-	Claims(long seed) { rnd = new Random(seed); abi = rnd.nextInt(3) == 0 ? Abi.SYSV : Abi.WIN64; }
+	Claims(long seed) { rnd = new Random(seed); narrow = new RandomSmall(rnd, () -> p(3) ? r() : w()); abi = rnd.nextInt(3) == 0 ? Abi.SYSV : Abi.WIN64; }
 	int i(int n) { return rnd.nextInt(n); }
 	boolean p(int oneIn) { return rnd.nextInt(oneIn) == 0; }
 	long edge() { return EDGE[i(EDGE.length)] + (p(2) ? i(19) - 9 : 0); }
@@ -33,8 +33,10 @@ final class Claims {
 	Ptr<?> ptr() { var x = ptrs.get(i(ptrs.size())); return p(4) ? x.in(p(2) ? w() : r()) : x; }
 	Addr addr(Ptr<?> q) { return MemOps.at(q, p(5) ? null : num(), p(2) ? 0 : p(2) ? i(10) - 1 : imm() % 40); }
 	Vec<?> vec(boolean wide) { var n = i(4); return wide ? Ymm.values()[n] : Xmm.values()[n]; }
+	final RandomSmall narrow;
 	@SuppressWarnings({ "unchecked", "rawtypes" }) Straight memory() {
 		var q = ptr(); var a = addr(q); var out = q.region().writable(); var wide = p(2);
+		if (q.region().elem() < 4 || p(6)) return (Straight) narrow.memory(a, out, 1 << i(6));
 		if (p(4)) {
 			VMem<?> m = out ? new Operand.WriteV<>(a) : new Operand.ReadV<>(a);
 			return switch (i(5)) {
@@ -75,7 +77,7 @@ final class Claims {
 			case 20, 21 -> new Op.Group(setter(), List.of(cmov(cond(), w(), num()))); case 22 -> p(2) ? and(w(), imm()) : or(w(), num()); case 23 -> p(2) ? neg(w()) : not(w());
 			case 24 -> List.of(shl(w(), 1 + i(63)), shr(w(), 1 + i(63)), sar(w(), 1 + i(63))).get(i(3));
 			case 25 -> p(2) ? imul(w(), num()) : imul(w(), num(), p(2) ? 1 : imm()); case 26 -> movsxd(w(), e(num()));
-			case 27 -> p(2) ? vmovd(Xmm.values()[i(4)], e(num())) : vmovd(e(w()), Xmm.values()[i(4)]); case 28 -> vpextrd(e(w()), Xmm.values()[i(4)], i(4));
+			case 27 -> { var v = Xmm.values()[i(4)]; yield switch (i(4)) { case 0 -> vmovd(v, e(num())); case 1 -> vmovd(e(w()), v); case 2 -> vmovq(v, p(2) ? r() : num()); default -> vmovq(w(), v); }; } case 28 -> p(3) ? vpextrd(e(w()), Xmm.values()[i(4)], i(4)) : (Straight) narrow.registers();
 			case 29 -> setter(); default -> memory();
 		};
 	}
@@ -83,10 +85,10 @@ final class Claims {
 	final boolean[] quiet = new boolean[1];
 	List<Straight> noise(int max, int oneIn) { if (quiet[0]) return new ArrayList<>(); var out = new ArrayList<Straight>(); for (var k = i(max + 1); k > 0; k--) if (p(oneIn)) out.add(any()); return out; }
 
-	static P<?, ?> buffer(boolean in, boolean small) { return in ? small ? in(i32) : in(i64) : small ? out(i32) : out(i64); }
+	static P<?, ?> buffer(boolean in, int size) { var el = List.of(i64, i32, i16, i8, i64, i8).get(size); return in ? in(el) : out(el); }
 	void declare() {
 		var n = 2 + i(3); var hasLen = new ArrayList<Integer>();
-		for (var k = 0; k < n; k++) params.add(k == 0 || p(4) ? buffer(p(3), p(2)) : p(3) ? int64() : len());
+		for (var k = 0; k < n; k++) params.add(k == 0 || p(4) ? buffer(p(3), i(6)) : p(3) ? int64() : len());
 		regs = abi.assign(params);
 		for (var k = 0; k < n; k++) {
 			var kind = params.get(k).kind; var reg = (R64) regs.get(k);
@@ -168,6 +170,7 @@ final class Claims {
 	Straight use(Ptr<?> q, R64 idx) {
 		var a = MemOps.at(q, idx, p(2) ? 0 : i(8)); var out = q.region().writable();
 		if (p(5)) return new Op.Load(vec(p(2)), new Operand.ReadV<Object>(a));
+		if (q.region().elem() < 4) return (Straight) narrow.memory(a, out, 1 << i(6));
 		if (q.region().elem() == 4) return out && p(2) ? mov(new Operand.Write32(a), 5) : p(2) ? movsxd(p(4) ? w() : R64.RAX, new Operand.Read32(a)) : new Op.Broadcast(vec(true), new Operand.Read32(a));
 		return out && p(2) ? mov(new Operand.Write64(a), 5) : p(2) ? add(p(4) ? w() : R64.RAX, new Operand.Read64(a)) : cmp(new Operand.Read64(a), 3);
 	}
@@ -258,7 +261,7 @@ final class Claims {
 	String text() { var s = new StringBuilder(); for (var l : Lower.lines(body, abi, -1)) s.append(l instanceof Ctl.Bind b ? b.l() + ":" : "\t" + Print.line(l, Label::toString)).append('\n'); return s.toString(); }
 
 	static long run() {
-		var seed = Long.getLong("j2asm.seed", 1); var count = Long.getLong("j2asm.claims", 6000); var holes = 0; var maxHoles = 3;
+		var seed = Long.getLong("j2asm.seed", 1); var count = Long.getLong("j2asm.claims", 10000); var holes = 0; var maxHoles = 3;
 		try (var arena = Arena.ofConfined()) {
 			var scratch = arena.allocate(64, 8);
 			for (var done = 0L; done++ < count && holes < maxHoles; seed++) {
