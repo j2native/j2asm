@@ -84,9 +84,10 @@ try (var jit = new Jit(); var arena = Arena.ofConfined()) {
 }
 ```
 
-- A `Jit` owns the code; closing it frees the code, and a function called after that throws `IllegalStateException`.
-- Heap arrays (`MemorySegment.ofArray(array)`) only work through `jit.linkCritical(f)`; `jit.link(f)` wants native memory (an `Arena`), or copy with `arena.allocate(bytes).copyFrom(MemorySegment.ofArray(array))`.
-- `jit.link(f, MyIface.class)` (any `Fn`, e.g. `jit.link(DOT, Dot.class)`) links through an interface of your own with primitive types: `interface Dot { float of(MemorySegment a, MemorySegment b, long n); }`.
+- A `Jit` owns the code; closing it frees the code, and a function called after that throws `IllegalStateException`. For functions that live as long as the program, `static final Jit JIT = Jit.forever()`: never closed (`close()` throws), and every call is about 5 ns cheaper.
+- Link once and keep what comes back, in a field or a variable: linking takes a fraction of a millisecond, a call 6 to 14 ns.
+- Heap arrays (`MemorySegment.ofArray(array)`) only work through `jit.linkCritical(f)`, which is also about 3 ns cheaper a call. It is for functions that are done in well under a millisecond, because the garbage collector waits while one runs. `jit.link(f)` wants native memory (an `Arena`), or copy with `arena.allocate(bytes).copyFrom(MemorySegment.ofArray(array))`.
+- `jit.link(f, MyIface.class)` (any `Fn`, e.g. `jit.link(DOT, Dot.class)`) links through an interface of your own with primitive types: `interface Dot { float of(MemorySegment a, MemorySegment b, long n); }`. `jit.linkCritical(f, MyIface.class)` does the same for a critical call. The interface has one abstract method with exactly the declared types; it may be package-private, unless your program is a named module: then it must be public.
 - `jit.linkAnywhere(f)` and `Managed.link(f)` (Java carries out each instruction, slow, never crashes) run it where the processor lacks the instructions.
 - `.trap()` becomes an `AsmTrap` exception when it runs. A call whose buffer is shorter than the contract, a negative count, or a read-only buffer given to an `out` parameter throws `IllegalArgumentException`.
 - The JDK's foreign memory API of JDK 22 and later: `Arena.ofConfined()`, `arena.allocate(JAVA_LONG, count)`, `segment.getAtIndex(JAVA_LONG, i)`, `segment.setAtIndex(..)`, `segment.toArray(JAVA_FLOAT)`. `allocateArray` does not exist.

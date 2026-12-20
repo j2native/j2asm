@@ -76,6 +76,12 @@ loop: vaddps ymm0, ymm0, ymmword ptr [rcx+rax*4]: may run past the end of argume
 
 `Raw.qword(RCX, 8)` is the way out: nobody checks it, it says `Raw` in the source, and `asm(fn).raw()` counts them.
 
+## What a call costs
+
+A function that gives back its argument, called from Java: 14 ns through `link`, 11 ns through `linkCritical`. When the code is never freed (`Jit.forever()` in place of `new Jit()`) it is 8 to 9 ns and 6 to 7 ns. It makes no difference whether the linked object sits in a `static final` field or in an ordinary variable, or whether it is called through an interface of your own; in the version before, a variable cost 20 to 30 ns. For comparison, a bare `static final` method handle of the JDK to the same code, with nothing checked, costs 6 ns as a critical call, and a Java method that the JVM compiles in place 0.6 ns.
+
+The middle one of nine rounds, taken twice, JDK 25 on Windows, on a processor that was held at 2.0 of its 3.2 GHz, so take the relations rather than the numbers. The 5 ns between `new Jit()` and `Jit.forever()` pay for `close()`: the JVM counts who is inside, so that running code is never freed. Linking makes a small class for each function and takes 0.3 to 0.4 ms (0.12 before), so link once and keep the object.
+
 ## Managed mode
 
 `Managed.link(fn)` runs the same function without any native code. Java carries out each instruction, and a pointer always belongs to the buffer it came from, so anything that would crash a process is an `AsmFault` naming the instruction. It is slow. Use it to see what a refused function does, to try code that uses `Raw`, or through `jit.linkAnywhere(fn)`, which falls back to it where the processor cannot run the code.
@@ -86,7 +92,7 @@ loop: vaddps ymm0, ymm0, ymmword ptr [rcx+rax*4]: may run past the end of argume
 
 ## Related work
 
-The ideas are not new. Typed Assembly Language (Morrisett and others) gave assembly types that guarantee memory safety; the Linux eBPF verifier showed how to follow every path and track the bounds of every register; GraalVM's managed mode for C gave each pointer its allocation. [ffmasm](https://github.com/YaSuenag/ffmasm) assembled from Java through FFM before this did, and also supports ARM64.
+The ideas are not new. Typed Assembly Language (Morrisett and others) gave assembly types that guarantee memory safety; the Linux eBPF verifier showed how to follow every path and track the bounds of every register; GraalVM's managed mode for C gave each pointer its allocation. [ffmasm](https://github.com/YaSuenag/ffmasm) assembled from Java through FFM before this did, and also supports ARM64. Making a class at run time that holds the function as a constant, which is why a call costs the same from a variable, is what [JPassport](https://github.com/boulder-on/JPassport) does for C libraries.
 
 ## Not there yet
 

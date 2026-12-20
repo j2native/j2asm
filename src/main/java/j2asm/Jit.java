@@ -15,14 +15,24 @@ import static j2asm.os.win.Kernel32.*;
  */
 public final class Jit implements AutoCloseable {
 	static final boolean win = System.getProperty("os.name").startsWith("Windows");
-	final Arena arena = Arena.ofShared();
+	final Arena arena;
+
+	public Jit() { this(Arena.ofShared()); }
+	private Jit(Arena arena) { this.arena = arena; }
+	/**
+	 * For functions that are used as long as the program runs: their code is never freed, and close() throws. A call is then several nanoseconds cheaper,
+	 * because nobody has to count who is inside, which is what keeps close() from freeing code that is running.
+	 */
+	public static Jit forever() { return new Jit(Arena.global()); }
 
 	/** Native memory only: pass segments from an Arena. */
 	public <C> C link(Fn<C> fn) { return Binding.call(fn, handle(fn)); }
 	/** Also takes Java arrays (MemorySegment.ofArray) without copying. For short functions only: the garbage collector waits while one runs, and for ever if it never ends. */
 	public <C> C linkCritical(Fn<C> fn) { return Binding.call(fn, handle(fn, Linker.Option.critical(true))); }
-	/** Through a public interface of yours with primitive types. Its method must match the declaration, or linking fails. */
+	/** Through an interface of yours with primitive types. Its method must match the declaration, or linking fails. In another module than this library it must be public. */
 	public <I> I link(Fn<?> fn, Class<I> iface) { return Binding.as(fn, handle(fn), iface); }
+	/** linkCritical through an interface of yours. */
+	public <I> I linkCritical(Fn<?> fn, Class<I> iface) { return Binding.as(fn, handle(fn, Linker.Option.critical(true)), iface); }
 	/** Native where this machine can run it, else Managed: slower, the same results. */
 	public <C> C linkAnywhere(Fn<C> fn) { return Cpu.X64 && Cpu.features().containsAll(Asm.asm(fn).needs()) ? link(fn) : Managed.link(fn); }
 

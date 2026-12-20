@@ -85,25 +85,19 @@ final class Binding {
 
 	// ---- the object the user calls ----
 	@SuppressWarnings("unchecked") static <C> C call(Fn<C> fn, MethodHandle h) {
-		var m = h.asType(MethodType.genericMethodType(fn.params.size()));
-		return (C) switch (fn.params.size()) {
-			case 1 -> (Call1<Object, Object>) a -> { try { return (Object) m.invokeExact(a); } catch (Throwable t) { throw sneak(t); } };
-			case 2 -> (Call2<Object, Object, Object>) (a, b) -> { try { return (Object) m.invokeExact(a, b); } catch (Throwable t) { throw sneak(t); } };
-			case 3 -> (Call3<Object, Object, Object, Object>) (a, b, c) -> { try { return (Object) m.invokeExact(a, b, c); } catch (Throwable t) { throw sneak(t); } };
-			case 4 -> (Call4<Object, Object, Object, Object, Object>) (a, b, c, d) -> { try { return (Object) m.invokeExact(a, b, c, d); } catch (Throwable t) { throw sneak(t); } };
-			case 5 -> (Call5<Object, Object, Object, Object, Object, Object>) (a, b, c, d, e) -> { try { return (Object) m.invokeExact(a, b, c, d, e); } catch (Throwable t) { throw sneak(t); } };
-			case 6 -> (Call6<Object, Object, Object, Object, Object, Object, Object>) (a, b, c, d, e, f) -> { try { return (Object) m.invokeExact(a, b, c, d, e, f); } catch (Throwable t) { throw sneak(t); } };
-			default -> throw new AsmError("no call type for " + fn.params.size() + " parameters");
-		};
+		var n = fn.params.size();
+		if (n < 1 || n > CALLS.size()) throw new AsmError("no call type for " + n + " parameters");
+		try { return (C) Linked.of(CALLS.get(n - 1), "call", h.asType(MethodType.genericMethodType(n))); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
 	}
-	static RuntimeException sneak(Throwable t) { if (t instanceof Error e) throw e; return t instanceof RuntimeException r ? r : new IllegalStateException(t); }
-	/** An interface of the caller's, whose one method must have exactly the declared signature. */
+	static final List<Class<?>> CALLS = List.of(Call1.class, Call2.class, Call3.class, Call4.class, Call5.class, Call6.class);
+	/** An interface of the caller's, whose one method must have exactly the declared signature. Where no class can be defined for it (a package its module keeps to itself), and for what is not such an interface at all, the JDK's own proxy decides. */
 	static <I> I as(Fn<?> fn, MethodHandle h, Class<I> iface) {
 		var ms = Arrays.stream(iface.getMethods()).filter(m -> java.lang.reflect.Modifier.isAbstract(m.getModifiers())).toList();
 		if (ms.size() != 1) throw new AsmError(iface.getSimpleName() + " must have exactly one abstract method");
 		var m = ms.getFirst();
 		var have = MethodType.methodType(m.getReturnType(), m.getParameterTypes());
 		if (!have.equals(type(fn))) throw new AsmError(iface.getSimpleName() + "." + m.getName() + have + " is not the declared signature " + type(fn));
+		if (iface.isInterface() && !iface.isSealed() && !iface.isHidden()) try { return Linked.of(iface, m.getName(), h); } catch (ReflectiveOperationException _) { }
 		return MethodHandleProxies.asInterfaceInstance(iface, h);
 	}
 }
