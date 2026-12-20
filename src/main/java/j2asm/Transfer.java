@@ -55,7 +55,7 @@ final class Transfer {
 		var base = read(s, a.base());
 		var index = a.index() == null ? Val.ZERO : read(s, a.index());
 		if (a.region() == null) return; // Raw: the author vouches for it
-		if (!(base instanceof To p)) { err(a.base().text() + " is used as a pointer into " + a.region() + " but holds " + (base instanceof Sum ? "a number" : base instanceof Unset ? "nothing" : "an unknown value") + " (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)"); return; }
+		if (!(base instanceof To p)) { err(a.base().text() + " is used as a pointer into " + a.region() + " but holds " + (base instanceof Sum ? "a number" : base instanceof Unset ? "nothing" : "an unknown value") + " (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there; with five or six parameters in RAX and in registers named in saving(..))"); return; }
 		if (!p.r().equals(a.region())) { err(a.base().text() + " points into " + p.r() + ", not into " + a.region()); return; }
 		var rg = p.r();
 		if (store && !rg.writable()) { err("store through " + rg + ", which is declared in(..)"); return; }

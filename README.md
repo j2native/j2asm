@@ -76,6 +76,12 @@ loop: vaddps ymm0, ymm0, ymmword ptr [rcx+rax*4]: may run past the end of argume
 
 `Raw.qword(RCX, 8)` is the way out: nobody checks it, it says `Raw` in the source, and `asm(fn).raw()` counts them.
 
+## What a call costs
+
+A function that gives back its argument, called from Java: 14 ns through `link`, 11 ns through `linkCritical`. When the code is never freed (`Jit.forever()` in place of `new Jit()`) it is 8 to 9 ns and 6 to 7 ns. It makes no difference whether the linked object sits in a `static final` field or in an ordinary variable, or whether it is called through an interface of your own; in the version before, a variable cost 20 to 30 ns. For comparison, a bare `static final` method handle of the JDK to the same code, with nothing checked, costs 6 ns as a critical call, and a Java method that the JVM compiles in place 0.6 ns.
+
+The middle one of nine rounds, taken twice, JDK 25 on Windows, on a processor that was held at 2.0 of its 3.2 GHz, so take the relations rather than the numbers. The 5 ns between `new Jit()` and `Jit.forever()` pay for `close()`: the JVM counts who is inside, so that running code is never freed. Linking makes a small class for each function and takes 0.3 to 0.4 ms (0.12 before), so link once and keep the object.
+
 ## Managed mode
 
 `Managed.link(fn)` runs the same function without any native code. Java carries out each instruction, and a pointer always belongs to the buffer it came from, so anything that would crash a process is an `AsmFault` naming the instruction. It is slow. Use it to see what a refused function does, to try code that uses `Raw`, or through `jit.linkAnywhere(fn)`, which falls back to it where the processor cannot run the code.
@@ -86,11 +92,11 @@ loop: vaddps ymm0, ymm0, ymmword ptr [rcx+rax*4]: may run past the end of argume
 
 ## Related work
 
-The ideas are not new. Typed Assembly Language (Morrisett and others) gave assembly types that guarantee memory safety; the Linux eBPF verifier showed how to follow every path and track the bounds of every register; GraalVM's managed mode for C gave each pointer its allocation. [ffmasm](https://github.com/YaSuenag/ffmasm) assembled from Java through FFM before this did, and also supports ARM64.
+The ideas are not new. Typed Assembly Language (Morrisett and others) gave assembly types that guarantee memory safety; the Linux eBPF verifier showed how to follow every path and track the bounds of every register; GraalVM's managed mode for C gave each pointer its allocation. [ffmasm](https://github.com/YaSuenag/ffmasm) assembled from Java through FFM before this did, and also supports ARM64. Making a class at run time that holds the function as a constant, which is why a call costs the same from a variable, is what [JPassport](https://github.com/boulder-on/JPassport) does for C libraries.
 
 ## Not there yet
 
-- Functions with more arguments than fit in registers (four on Windows), stack memory, and calls from assembly to other functions.
+- Functions with more than six parameters, stack memory, and calls from assembly to other functions.
 - Loops that move a pointer instead of an index: the verifier follows `add(p, 16)`, but not a pointer that changes round a loop.
 - An index worked out from two others, such as `n - 1 - i` for a reversal: the verifier knows only facts of the shape x + c <= y between two values, and `i + j = n - 1` needs facts about a sum of two values, which it does not keep.
 - Vector registers 6 to 15 on Windows: the caller wants them back as they were, and nothing saves them yet.
@@ -108,7 +114,7 @@ The ideas are not new. Typed Assembly Language (Morrisett and others) gave assem
 - More than 60 snippets of wrong assembly must be refused by javac, and some 60 wrong functions by the verifier, for the stated reason.
 - What the verifier believes about each instruction (what it reads, what it writes, how many bytes of memory it reaches) is compared with what the processor does, for 1,248 forms: one part of the input is changed at a time, and memory ends at a page that may not be touched.
 - 20,000 single accesses near the ends of a buffer: the verifier must accept exactly the ones that run without a fault.
-- Random functions (50,000 per build, `-Dj2asm.fuzz=` for more): whatever the verifier accepts must run in managed mode without a fault, and give the same result and memory on the processor.
+- Random functions (70,000 per build, 20,000 of them with the buffer as the fifth or sixth parameter, two in five on bytes or 16-bit numbers; `-Dj2asm.fuzz=` for more): whatever the verifier accepts must run in managed mode without a fault, and give the same result and memory on the processor.
 
 In December 2026 an independent review tried to break the check. It found no function that reads or writes outside its buffers. It did find two faults in the version before this one: `xgetbv` with a wrong register number could end the JVM, and the upper lanes of a float parameter counted as written, so leftovers of the JVM could be stored into your buffer. Both are fixed, each with a test.
 

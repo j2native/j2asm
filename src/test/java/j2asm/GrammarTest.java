@@ -26,6 +26,7 @@ class GrammarTest {
 			"fn(in(f32), len(), retF32, (p, k) -> code(block(vmovss(XMM0, dword(p, 0))).ret()).given(p.has(k), k.atLeast(1)))",
 			"movzx(EAX, byte_(b8, RAX, 3))", "movzx(R11D, word(b16, n))", "mov(byte_(b8, 1), AL)", "mov(word(b16, RAX), R10W)", "mov(byte_(b8, 1), 255)", "mov(RAX, qword(b8, RAX))", "movzx(EAX, word(r8, 5))", "mov(dword(b16, 0), EAX)", "vmovdqu(YMM0, ymmword(r8, RAX))",
 			"vpmaddwd(YMM0, YMM1, ymmword(b16, RAX))", "vpackuswb(XMM0, XMM1, XMM2)", "vpmovzxbw(YMM0, xmmword(r8, RAX))", "vpmovzxbw(XMM0, qword(r8, RAX))", "vpmovzxbd(YMM0, qword(r8, n))", "vpmovzxwd(YMM0, XMM1)", "vpsrad(YMM0, YMM1, 8)", "vperm2i128(YMM0, YMM1, YMM2, 0x31)", "vpshufd(XMM0, xmmword(b16, 0), 0x55)", "vpbroadcastb(YMM0, byte_(r8, 0))", "vpbroadcastw(XMM0, word(b16, 0))", "vmovq(XMM0, RAX)", "vmovq(XMM0, n)", "vmovq(qword(b8, 0), XMM0)", "vmovq(RAX, XMM0)",
+			"fn(int64(), int64(), int64(), int64(), int64(), out(i64), retI64, (a, b, c, d, e, f) -> code(block(mov(RAX, qword(f, e))).ret()))",
 			"dot.call(seg, seg, 64L)")) assertTrue(compiles(s), s);
 	}
 	@Test void bad() {
@@ -48,6 +49,7 @@ class GrammarTest {
 			// the back doors
 			"new Ro<F32>(RCX)", "new Block(null, null)", "new Op.Shift(null, RAX, 200)", "new Addr(RCX, null, 1, 0, null)", "new Imm(3)", "new Operand.Read64(null)",
 			// the call
+			"fn(int64(), int64(), int64(), int64(), int64(), int64(), int64(), retI64, (a, b, c, d, e, f, g) -> code(block(mov(RAX, a)).ret()))", // seven
 			"dot.call(seg, 64L, seg)", "dot.call(seg, seg)", "(Object) Integer.valueOf(dot.call(seg, seg, 64L))",
 			"fn(in(f32), len(), retF32, (p, k) -> code(block(vmovss(dword(p, 0), XMM0)).ret()))"
 		)) assertFalse(compiles(s), "should not compile: " + s);

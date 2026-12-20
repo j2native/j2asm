@@ -188,8 +188,6 @@ class RulesTest {
 		assertThrows(AsmFault.class, () -> Managed.link(forever, 1000).call(1L));
 	}
 	@Test void stackArgumentsAreRefused() {
-		Fn<?> f = new Fn<>(List.of(int64(), int64(), int64(), int64(), int64()), retI64, a -> code(block(mov(RAX, 1L)).ret()));
-		assertThrows(AsmError.class, () -> asm(f, Abi.WIN64));
-		assertDoesNotThrow(() -> asm(f, Abi.SYSV));
+		refused("argument 7 would go on the stack", new Fn<>(List.of(int64(), int64(), int64(), int64(), int64(), int64(), int64()), retI64, a -> code(block(mov(RAX, 1L)).ret())));
 	}
 }
