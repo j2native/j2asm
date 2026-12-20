@@ -32,7 +32,7 @@ public final class Jit implements AutoCloseable {
 		if (!c.needs.isEmpty() && !Cpu.features().containsAll(c.needs)) throw new UnsupportedOperationException("needs " + c.needs + ", this processor has " + Cpu.features());
 		var h = Linker.nativeLinker().downcallHandle(load(c.hosted), Binding.descriptor(fn, c.abi, c.traps()), opts);
 		if (c.traps()) h = Binding.trapping(c, h);
-		return Binding.guarded(fn, c.body.contract, h);
+		return Binding.guarded(fn, c.body.contract, h, opts.length > 0);
 	}
 
 	/** The entry address, tied to this Jit's arena: FFM refuses to call it once that is closed, and refuses to close while a call is inside. */

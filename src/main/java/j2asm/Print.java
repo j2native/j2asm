@@ -31,6 +31,11 @@ final class Print {
 			case Op.AluM64(var a, var d, var s) -> t(a.name(), d, s);
 			case Op.Alu32(var a, var d, var s) -> t(a.name(), d, s);
 			case Op.Imul(var d, var s) -> t("imul", d, s);
+			case Op.ImulImm(var d, var s, var k) -> t("imul", d, s, k);
+			case Op.ImulM(var d, var m) -> t("imul", d, m);
+			case Op.Vzeroupper z -> "vzeroupper";
+			case Op.Movsxd(var d, var s) -> t("movsxd", d, s);
+			case Op.BroadcastX(var d, var s) -> t("vbroadcastss", d, s);
 			case Op.Test(var a, var b) -> t("test", a, b);
 			case Op.Shift(var k, var d, var n) -> t(k.mnemonic, d, n);
 			case Op.Bump(var d, var by) -> t(by > 0 ? "inc" : "dec", d);
@@ -43,6 +48,13 @@ final class Print {
 			case Op.Scalar(var v, var d, var a, var b) -> t(v.name(), d, a, b);
 			case Op.Load(var d, var m) -> t("vmovups", d, m);
 			case Op.Store(var m, var s) -> t("vmovups", m, s);
+			case Op.LoadDq(var d, var m) -> t("vmovdqu", d, m);
+			case Op.StoreDq(var m, var s) -> t("vmovdqu", m, s);
+			case Op.BroadcastI(var d, var s) -> t("vpbroadcastd", d, s);
+			case Op.ExtractI128(var d, var s, var h) -> t("vextracti128", d, s, h);
+			case Op.MovdIn(var d, var s) -> t("vmovd", d, s);
+			case Op.MovdOut(var d, var s) -> t("vmovd", d, s);
+			case Op.Pextrd(var d, var s, var l) -> t("vpextrd", d, s, l);
 			case Op.Broadcast(var d, var m) -> t("vbroadcastss", d, m);
 			case Op.LoadSs(var d, var m) -> t("vmovss", d, m);
 			case Op.StoreSs(var m, var s) -> t("vmovss", m, s);

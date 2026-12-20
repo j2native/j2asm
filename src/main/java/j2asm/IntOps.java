@@ -56,8 +56,35 @@ public abstract class IntOps extends MemOps {
 	public static Clobbers shr(Gpr64 d, int n) { return new Op.Shift(Sh.RIGHT, d.reg(), n); }
 	public static Clobbers sar(Gpr64 d, int n) { return new Op.Shift(Sh.RIGHT_SIGNED, d.reg(), n); }
 	public static Clobbers imul(Gpr64 d, Gpr64 s) { return new Op.Imul(d.reg(), s.reg()); }
+	/** imul d, d, v: d times a constant. */
+	public static Clobbers imul(Gpr64 d, int v) { return new Op.ImulImm(d.reg(), d.reg(), v); }
+	/** imul d, s, v: s times a constant. */
+	public static Clobbers imul(Gpr64 d, Gpr64 s, int v) { return new Op.ImulImm(d.reg(), s.reg(), v); }
+	public static Clobbers imul(Gpr64 d, Mem64 m) { return new Op.ImulM(d.reg(), m); }
+	/** Clears the upper halves of the ymm registers. The library already does it before every return that used one, so it is only for the sake of code that is read as assembly. */
+	public static Keeps vzeroupper() { return new Op.Vzeroupper(); }
+	/** Sign-extends a 32-bit register or int in memory into a 64-bit register. */
+	public static Keeps movsxd(Gpr64 d, R32 s) { return new Op.Movsxd(d.reg(), s); }
+	public static Keeps movsxd(Gpr64 d, Mem32 s) { return new Op.Movsxd(d.reg(), s); }
 	/** Compiles only inside on(setter, ...). */
 	public static Uses cmov(Cond c, Gpr64 d, Gpr64 s) { return new Op.Cmov(c, d.reg(), s.reg()); }
+
+	public static Uses cmove(Gpr64 d, Gpr64 s) { return cmov(Cond.E, d, s); }
+	public static Uses cmovne(Gpr64 d, Gpr64 s) { return cmov(Cond.NE, d, s); }
+	public static Uses cmovl(Gpr64 d, Gpr64 s) { return cmov(Cond.L, d, s); }
+	public static Uses cmovle(Gpr64 d, Gpr64 s) { return cmov(Cond.LE, d, s); }
+	public static Uses cmovg(Gpr64 d, Gpr64 s) { return cmov(Cond.G, d, s); }
+	public static Uses cmovge(Gpr64 d, Gpr64 s) { return cmov(Cond.GE, d, s); }
+	public static Uses cmovb(Gpr64 d, Gpr64 s) { return cmov(Cond.B, d, s); }
+	public static Uses cmovbe(Gpr64 d, Gpr64 s) { return cmov(Cond.BE, d, s); }
+	public static Uses cmova(Gpr64 d, Gpr64 s) { return cmov(Cond.A, d, s); }
+	public static Uses cmovae(Gpr64 d, Gpr64 s) { return cmov(Cond.AE, d, s); }
+	public static Uses cmovs(Gpr64 d, Gpr64 s) { return cmov(Cond.S, d, s); }
+	public static Uses cmovns(Gpr64 d, Gpr64 s) { return cmov(Cond.NS, d, s); }
+	public static Uses cmovo(Gpr64 d, Gpr64 s) { return cmov(Cond.O, d, s); }
+	public static Uses cmovno(Gpr64 d, Gpr64 s) { return cmov(Cond.NO, d, s); }
+	public static Uses cmovp(Gpr64 d, Gpr64 s) { return cmov(Cond.P, d, s); }
+	public static Uses cmovnp(Gpr64 d, Gpr64 s) { return cmov(Cond.NP, d, s); }
 	/** A flag setter followed by what reads its flags; only instructions that leave flags alone may stand between. */
 	public static Straight on(SetsAll setter, AfterFlags... rest) { return new Op.Group(setter, java.util.List.of(rest)); }
 }

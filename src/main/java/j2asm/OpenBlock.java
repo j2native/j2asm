@@ -9,6 +9,8 @@ public final class OpenBlock {
 	OpenBlock(Label label, List<Straight> body) { this.label = label; this.body = body; }
 	public Block ret() { return new Block(this, new Exit.Ret()); }
 	public Block jmp(Label l) { return new Block(this, new Exit.Goto(l)); }
+	/** The same as jmp. */
+	public Block goTo(Label l) { return jmp(l); }
 	/** Stops the program with an illegal instruction: for what must never happen. */
 	public Block trap() { return new Block(this, new Exit.Trap()); }
 	/** A conditional exit carries the instruction that sets its flags, so it can never read stale ones. */

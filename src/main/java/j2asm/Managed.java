@@ -21,7 +21,7 @@ public final class Managed {
 		var body = fn.body(Abi.host(), regs);
 		Lower.check(body, Abi.host());
 		var run = MethodHandles.insertArguments(RUN, 0, fn, body, regs, maxSteps).asCollector(Object[].class, regs.size()).asType(Binding.type(fn));
-		return Binding.call(fn, Binding.guarded(fn, body.contract, run));
+		return Binding.call(fn, Binding.guarded(fn, body.contract, run, true));
 	}
 	static final MethodHandle RUN = find();
 	static MethodHandle find() {

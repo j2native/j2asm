@@ -71,6 +71,11 @@ final class Encode {
 				}
 			}
 			case Op.Imul(var d, var s) -> e.rr(0, true, o(0x0F, 0xAF), d.code(), s.code());
+			case Op.ImulImm(var d, var s, var v) -> { var small = v == (byte) v; e.rr(0, true, o(small ? 0x6B : 0x69), d.code(), s.code()); if (small) e.b(v); else e.i32(v); }
+			case Op.ImulM(var d, var m) -> e.rm(0, true, o(0x0F, 0xAF), d.code(), m.addr());
+			case Op.Vzeroupper z -> e.b(0xC5, 0xF8, 0x77);
+			case Op.Movsxd(var d, var s) -> { switch (s) { case R32 r -> e.rr(0, true, o(0x63), d.code(), r.code()); case Mem32 m -> e.rm(0, true, o(0x63), d.code(), m.addr()); case Imm i -> throw new AsmError("movsxd takes a register or memory, not a constant"); } }
+			case Op.BroadcastX(var d, var s) -> e.vexRR(1, 2, false, d.wide(), 0x18, d.asReg().code(), 0, s.code());
 			case Op.Test(var a, var b) -> e.rr(0, true, o(0x85), b.code(), a.code());
 			case Op.Shift(var k, var d, var n) -> { e.rr(0, true, o(n == 1 ? 0xD1 : 0xC1), k.ext, d.code()); if (n != 1) e.b(n); }
 			case Op.Bump(var d, var by) -> e.rr(0, true, o(0xFF), by > 0 ? 0 : 1, d.code());
@@ -93,6 +98,13 @@ final class Encode {
 			}
 			case Op.Load(var d, var m) -> e.vexRM(0, 1, false, d.wide(), 0x10, d.asReg().code(), 0, m.addr());
 			case Op.Store(var m, var s) -> e.vexRM(0, 1, false, s.wide(), 0x11, s.asReg().code(), 0, m.addr());
+			case Op.LoadDq(var d, var m) -> e.vexRM(2, 1, false, d.wide(), 0x6F, d.asReg().code(), 0, m.addr());
+			case Op.StoreDq(var m, var s) -> e.vexRM(2, 1, false, s.wide(), 0x7F, s.asReg().code(), 0, m.addr());
+			case Op.BroadcastI(var d, var s) -> { switch (s) { case Xmm r -> e.vexRR(1, 2, false, d.wide(), 0x58, d.asReg().code(), 0, r.code()); case Mem32 m -> e.vexRM(1, 2, false, d.wide(), 0x58, d.asReg().code(), 0, m.addr()); } }
+			case Op.ExtractI128(var d, var s, var half) -> { e.vexRR(1, 3, false, true, 0x39, s.code(), 0, d.code()); e.b(half); }
+			case Op.MovdIn(var d, var s) -> e.vexRR(1, 1, false, false, 0x6E, d.code(), 0, s.code());
+			case Op.MovdOut(var d, var s) -> e.vexRR(1, 1, false, false, 0x7E, s.code(), 0, d.code());
+			case Op.Pextrd(var d, var s, var lane) -> { e.vexRR(1, 3, false, false, 0x16, s.code(), 0, d.code()); e.b(lane); }
 			case Op.Broadcast(var d, var m) -> e.vexRM(1, 2, false, d.wide(), 0x18, d.asReg().code(), 0, m.addr());
 			case Op.LoadSs(var d, var m) -> e.vexRM(2, 1, false, false, 0x10, d.code(), 0, m.addr());
 			case Op.StoreSs(var m, var s) -> e.vexRM(2, 1, false, false, 0x11, s.code(), 0, m.addr());

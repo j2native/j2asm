@@ -11,23 +11,28 @@ final class Lanes {
 			case VSUBPS -> Float.floatToRawIntBits(f(a) - f(b));
 			case VMULPS, VMULSS -> Float.floatToRawIntBits(f(a) * f(b));
 			case VFMADD231PS, VFMADD231SS -> Float.floatToRawIntBits(Math.fma(f(a), f(b), f(d)));
-			case VXORPS -> a ^ b;
+			case VXORPS, VPXOR -> a ^ b;
+			case VSUBSS -> Float.floatToRawIntBits(f(a) - f(b));
+			case VMAXPS -> f(a) > f(b) ? a : b;
+			case VMINPS -> f(a) < f(b) ? a : b;
+			case VPSUBD -> a - b;
+			case VPMULLD -> a * b;
 			case VPADDD -> a + b;
-			case VHADDPS -> throw new IllegalStateException("not lane by lane");
+			case VHADDPS, VPHADDD -> throw new IllegalStateException("not lane by lane");
 		};
 	}
 	static void arith(Machine m, Op.Arith i) {
 		var d = i.d().asReg().code();
-		if (i.op() == V.VXORPS && i.a() == i.b()) { m.v[d] = new int[8]; return; }
+		if ((i.op() == V.VXORPS || i.op() == V.VPXOR) && i.a() == i.b()) { m.v[d] = new int[8]; return; }
 		var old = i.op().accumulates() ? m.get(i.d().asReg()) : new int[8];
 		var a = m.get(i.a().asReg());
 		var b = switch (i.b()) { case Vec<?> r -> m.get(r.asReg()); case VMem<?> x -> m.lanes(m.at(x.addr(), i.d().wide() ? 32 : 16, false)); };
 		var out = new int[8]; // an xmm instruction clears the upper half
 		for (var k = 0; k < (i.d().wide() ? 8 : 4); k++) {
-			if (i.op() != V.VHADDPS) { out[k] = one(i.op(), old[k], a[k], b[k]); continue; }
+			if (i.op() != V.VHADDPS && i.op() != V.VPHADDD) { out[k] = one(i.op(), old[k], a[k], b[k]); continue; }
 			var from = k % 4 < 2 ? a : b; // pairs of a, then pairs of b, in each 128-bit half
 			var at = k / 4 * 4 + k % 2 * 2;
-			out[k] = Float.floatToRawIntBits(f(from[at]) + f(from[at + 1]));
+			out[k] = i.op() == V.VPHADDD ? from[at] + from[at + 1] : Float.floatToRawIntBits(f(from[at]) + f(from[at + 1]));
 		}
 		m.v[d] = out;
 	}

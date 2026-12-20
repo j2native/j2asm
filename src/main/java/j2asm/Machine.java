@@ -133,6 +133,11 @@ final class Machine {
 				number(d.code(), x * y);
 				flags(State.CF | State.OF, over, over, 0, 64);
 			}
+			case Op.ImulImm(var d, var s, var k) -> { long x = get(s); var over = Math.multiplyHigh(x, (long) k) != x * k >> 63; number(d.code(), x * k); flags(State.CF | State.OF, over, over, 0, 64); }
+			case Op.ImulM(var d, var m) -> { long x = get(d), y = get(m); var over = Math.multiplyHigh(x, y) != x * y >> 63; number(d.code(), x * y); flags(State.CF | State.OF, over, over, 0, 64); }
+			case Op.Vzeroupper z -> { for (var x : v) if (x != null) for (var i = 4; i < 8; i++) x[i] = 0; }
+			case Op.Movsxd(var d, var s) -> number(d.code(), (int) get(s));
+			case Op.BroadcastX(var d, var s) -> { var x = get((Reg) s)[0]; var y = new int[8]; for (var i = 0; i < (d.wide() ? 8 : 4); i++) y[i] = x; v[d.asReg().code()] = y; }
 			case Op.Cmov(var c, var d, var s) -> { var yes = holds(c); get(d); var x = get(s); if (yes) { g[d.code()] = x; from[d.code()] = from[s.code()]; } }
 			case Op.Arith i -> Lanes.arith(this, i);
 			case Op.Scalar i -> Lanes.scalar(this, i);
@@ -143,6 +148,17 @@ final class Machine {
 				for (var i = 0; i < (s.wide() ? 8 : 4); i++) to.set(JAVA_INT_UNALIGNED, i * 4L, x[i]);
 			}
 			case Op.Broadcast(var d, var m) -> { var x = lanes(at(m.addr(), 4, false)); for (var i = 1; i < (d.wide() ? 8 : 4); i++) x[i] = x[0]; v[d.asReg().code()] = x; }
+			case Op.LoadDq(var d, var m) -> v[d.asReg().code()] = lanes(at(m.addr(), d.wide() ? 32 : 16, false));
+			case Op.StoreDq(var m, var s) -> {
+				var x = get(s.asReg());
+				var to = at(m.addr(), s.wide() ? 32 : 16, true);
+				for (var i = 0; i < (s.wide() ? 8 : 4); i++) to.set(JAVA_INT_UNALIGNED, i * 4L, x[i]);
+			}
+			case Op.BroadcastI(var d, var s) -> { var x = switch (s) { case Xmm r -> get((Reg) r)[0]; case Mem32 m -> lanes(at(m.addr(), 4, false))[0]; }; var y = new int[8]; for (var i = 0; i < (d.wide() ? 8 : 4); i++) y[i] = x; v[d.asReg().code()] = y; }
+			case Op.ExtractI128(var d, var s, var half) -> v[d.code()] = Arrays.copyOf(Arrays.copyOfRange(get((Reg) s), half * 4, half * 4 + 4), 8);
+			case Op.MovdIn(var d, var s) -> { var y = new int[8]; y[0] = (int) get32(s); v[d.code()] = y; }
+			case Op.MovdOut(var d, var s) -> number(d.code(), get((Reg) s)[0] & 0xffffffffL);
+			case Op.Pextrd(var d, var s, var lane) -> number(d.code(), get((Reg) s)[lane] & 0xffffffffL);
 			case Op.LoadSs(var d, var m) -> v[d.code()] = lanes(at(m.addr(), 4, false));
 			case Op.StoreSs(var m, var s) -> { var x = get((Reg) s)[0]; at(m.addr(), 4, true).set(JAVA_INT_UNALIGNED, 0, x); }
 			case Op.Extract128(var d, var s, var half) -> v[d.code()] = Arrays.copyOf(Arrays.copyOfRange(get((Reg) s), half * 4, half * 4 + 4), 8);

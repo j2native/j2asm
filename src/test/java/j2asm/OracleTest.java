@@ -21,12 +21,26 @@ class OracleTest {
 		if (index == R64.RSP) index = null;
 		return new Addr(r(), index, index == null ? 1 : 1 << rnd.nextInt(4), pick(new Integer[] { 0, 8, -8, 127, 128, -129, 4096 }), null);
 	}
+	/** Integer vectors and the moves between general and vector registers. */
+	Op integers() {
+		var d = new Operand.Write32(addr()); var m = new Operand.WriteV<Object>(addr());
+		var wide = rnd.nextBoolean();
+		Vec<?> va = wide ? y() : x(), vb = wide ? y() : x(), vc = wide ? y() : x();
+		return switch (rnd.nextInt(10)) {
+			case 0, 1, 2 -> new Op.Arith(pick(new V[] { V.VPXOR, V.VPSUBD, V.VPMULLD, V.VPHADDD, V.VMAXPS, V.VMINPS }), va, vb, rnd.nextBoolean() ? vc : m);
+			case 3 -> new Op.LoadDq(va, m); case 4 -> new Op.StoreDq(m, va);
+			case 5 -> new Op.BroadcastI(va, rnd.nextBoolean() ? x() : d);
+			case 6 -> new Op.ExtractI128(x(), y(), rnd.nextInt(2));
+			case 7 -> new Op.MovdIn(x(), e()); case 8 -> new Op.MovdOut(e(), x());
+			default -> new Op.Pextrd(e(), x(), rnd.nextInt(4));
+		};
+	}
 	Op any() {
 		var q = new Operand.Write64(addr()); var d = new Operand.Write32(addr());
 		var wide = rnd.nextBoolean();
 		var m = new Operand.WriteV<Object>(addr());
 		Vec<?> va = wide ? y() : x(), vb = wide ? y() : x(), vc = wide ? y() : x();
-		return switch (rnd.nextInt(29)) {
+		return switch (rnd.nextInt(33)) {
 			case 0 -> new Op.Mov64(r(), pick(new Src64[] { r(), q, imm() })); case 1 -> new Op.Store64(q, rnd.nextBoolean() ? r() : imm());
 			case 2 -> new Op.Mov32(e(), pick(new Src32[] { e(), d, imm() })); case 3 -> new Op.Store32(d, rnd.nextBoolean() ? e() : imm());
 			case 4 -> new Op.MovImm(r(), rnd.nextBoolean() ? imm().v() : rnd.nextLong()); case 5 -> new Op.Lea(r(), addr());
@@ -36,9 +50,11 @@ class OracleTest {
 			case 10 -> new Op.Imul(r(), r()); case 11 -> new Op.Test(r(), r()); case 12 -> new Op.Shift(pick(Sh.values()), r(), 1 + rnd.nextInt(63));
 			case 13 -> new Op.Bump(r(), rnd.nextBoolean() ? 1 : -1); case 14 -> new Op.Not(r()); case 15 -> new Op.Neg(r()); case 16 -> new Op.Cmov(c(), r(), r());
 			case 17, 18, 19 -> new Op.Arith(pick(new V[] { V.VADDPS, V.VMULPS, V.VSUBPS, V.VXORPS, V.VPADDD, V.VHADDPS, V.VFMADD231PS }), va, vb, rnd.nextBoolean() ? vc : m);
-			case 20, 21 -> new Op.Scalar(pick(new V[] { V.VADDSS, V.VMULSS, V.VFMADD231SS }), x(), x(), rnd.nextBoolean() ? x() : d);
+			case 20, 21 -> new Op.Scalar(pick(new V[] { V.VADDSS, V.VMULSS, V.VFMADD231SS, V.VSUBSS }), x(), x(), rnd.nextBoolean() ? x() : d);
 			case 22 -> new Op.Load(va, m); case 23 -> new Op.Store(m, va); case 24 -> new Op.Broadcast(va, d); case 25 -> new Op.LoadSs(x(), d); case 26 -> new Op.StoreSs(d, x());
 			case 27 -> rnd.nextBoolean() ? new Op.Cpuid() : new Op.Xgetbv();
+			case 32 -> integers();
+			case 29 -> rnd.nextBoolean() ? new Op.ImulImm(r(), r(), rnd.nextBoolean() ? rnd.nextInt(200) - 100 : rnd.nextInt()) : rnd.nextBoolean() ? new Op.ImulM(r(), q) : new Op.Vzeroupper(); case 30 -> new Op.Movsxd(r(), rnd.nextBoolean() ? e() : d); case 31 -> new Op.BroadcastX(va, x());
 			default -> new Op.Extract128(x(), y(), rnd.nextInt(2));
 		};
 	}

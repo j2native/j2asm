@@ -24,8 +24,9 @@ final class Binding {
 
 	// ---- what every call checks first: one small typed step per rule, so the JIT folds them into a few compares ----
 	static void count(int arg, long n) { if (n < 0 || n > State.MAX) throw new IllegalArgumentException("argument " + arg + " is a count and cannot be " + n); }
-	static void pointer(int arg, boolean writable, MemorySegment s) {
+	static void pointer(int arg, boolean writable, boolean heapOk, MemorySegment s) {
 		if (s == null) throw new NullPointerException("argument " + arg + " is null");
+		if (!heapOk && !s.isNative()) throw new IllegalArgumentException("argument " + arg + " is a heap segment (made with MemorySegment.ofArray): jit.link wants native memory. Use jit.linkCritical(fn) to pass arrays, or copy into an Arena: arena.allocate(bytes).copyFrom(segment)");
 		if (writable && s.isReadOnly()) throw new IllegalArgumentException("argument " + arg + " is written to, and the segment is read-only");
 	}
 	static void holds(int arg, int elem, MemorySegment s, long n) {
@@ -37,13 +38,13 @@ final class Binding {
 	}
 	static MethodHandle step(String name, Class<?>... types) { return find(name, MethodType.methodType(void.class, types)); }
 	/** target with the contract of fn checked in front; target has exactly type(fn). */
-	static MethodHandle guarded(Fn<?> fn, List<Pre> contract, MethodHandle target) {
+	static MethodHandle guarded(Fn<?> fn, List<Pre> contract, MethodHandle target, boolean critical) {
 		var all = target.type().changeReturnType(void.class);
 		var steps = new ArrayList<MethodHandle>();
 		for (var i = 0; i < fn.params.size(); i++) {
 			var p = fn.params.get(i);
 			if (p.kind == Kind.COUNT) steps.add(on(all, MethodHandles.insertArguments(step("count", int.class, long.class), 0, i + 1), i));
-			if (p.kind == Kind.POINTER) steps.add(on(all, MethodHandles.insertArguments(step("pointer", int.class, boolean.class, MemorySegment.class), 0, i + 1, p.writable), i));
+			if (p.kind == Kind.POINTER) steps.add(on(all, MethodHandles.insertArguments(step("pointer", int.class, boolean.class, boolean.class, MemorySegment.class), 0, i + 1, p.writable, critical), i));
 		}
 		for (var c : contract) steps.add(switch (c) {
 			case Rule.Has h -> {

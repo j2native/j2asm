@@ -54,11 +54,11 @@ final class Transfer {
 		var base = read(s, a.base());
 		var index = a.index() == null ? Val.ZERO : read(s, a.index());
 		if (a.region() == null) return; // Raw: the author vouches for it
-		if (!(base instanceof To p)) { err(a.base().text() + " is used as a pointer into " + a.region() + " but holds " + (base instanceof Sum ? "a number" : base instanceof Unset ? "nothing" : "an unknown value")); return; }
+		if (!(base instanceof To p)) { err(a.base().text() + " is used as a pointer into " + a.region() + " but holds " + (base instanceof Sum ? "a number" : base instanceof Unset ? "nothing" : "an unknown value") + " (a pointer parameter must stay in its register, written by nothing: keep your own values in RAX, R10 and R11, and R8 or R9 only when no parameter arrives there)"); return; }
 		if (!p.r().equals(a.region())) { err(a.base().text() + " points into " + p.r() + ", not into " + a.region()); return; }
 		var rg = p.r();
 		if (store && !rg.writable()) { err("store through " + rg + ", which is declared in(..)"); return; }
-		if (!(index instanceof Sum n)) { err("nothing is known about the index " + a.index().text()); return; }
+		if (!(index instanceof Sum n)) { err("nothing is known about the index " + a.index().text() + ": the verifier learns an index only from comparing it, or it plus the step (lea a copy, add 8), with the len() parameter itself, before the access"); return; }
 		var off = p.off() + a.disp();
 		if (off % rg.elem() != 0) { err("reaches " + rg + " between two elements"); return; }
 		var d = off / rg.elem() + n.k();
@@ -124,9 +124,14 @@ final class Transfer {
 			case Op.Bump(var d, var by) -> { var r = s.plus(read(s, d), by); s.g[d.code()] = r; s.set(s.flags & State.CF | State.ALL & ~State.CF, r, Val.ZERO, false); }
 			case Op.Shift(var k, var d, var n) -> { var a = read(s, d); s.g[d.code()] = Val.mix(a, a); s.set(State.ALL & ~State.OF | (n == 1 ? State.OF : 0), Val.ANY, Val.ANY, false); }
 			case Op.Imul(var d, var x) -> { s.g[d.code()] = Val.mix(read(s, d), read(s, x)); s.set(State.CF | State.OF, Val.ANY, Val.ANY, false); }
+			case Op.ImulImm(var d, var x, var k) -> { read(s, x); s.g[d.code()] = Val.ANY; s.set(State.CF | State.OF, Val.ANY, Val.ANY, false); }
+			case Op.ImulM(var d, var m) -> { read(s, d); access(s, m.addr(), 8, false); s.g[d.code()] = Val.ANY; s.set(State.CF | State.OF, Val.ANY, Val.ANY, false); }
+			case Op.Vzeroupper z -> { }
+			case Op.Movsxd(var d, var x) -> { read(s, x); s.g[d.code()] = Val.ANY; }
+			case Op.BroadcastX(var d, var x) -> { readV(s, (Reg) x); s.v[d.asReg().code()] = true; }
 			case Op.Cmov(var c, var d, var x) -> { needFlags(s, c, "cmov"); var a = read(s, d); var b = read(s, x); s.g[d.code()] = a.equals(b) ? a : a instanceof Unset || b instanceof Unset ? Val.UNSET : Val.mix(a, b); }
 			case Op.Arith(var v, var d, var a, var b) -> {
-				if (v == V.VXORPS && a == b) { s.v[d.asReg().code()] = true; return; } // zero, whatever it held
+				if ((v == V.VXORPS || v == V.VPXOR) && a == b) { s.v[d.asReg().code()] = true; return; } // zero, whatever it held
 				if (v.accumulates()) readV(s, d.asReg());
 				readV(s, a.asReg());
 				switch (b) { case Vec<?> r -> readV(s, r.asReg()); case VMem<?> m -> access(s, m.addr(), d.wide() ? 32 : 16, false); }
@@ -135,6 +140,13 @@ final class Transfer {
 			case Op.Scalar(var v, var d, var a, var b) -> { if (v.accumulates()) readV(s, (Reg) d); readV(s, (Reg) a); readV(s, b); s.v[d.code()] = true; }
 			case Op.Load(var d, var m) -> { access(s, m.addr(), d.wide() ? 32 : 16, false); s.v[d.asReg().code()] = true; }
 			case Op.Store(var m, var x) -> { readV(s, x.asReg()); access(s, m.addr(), x.wide() ? 32 : 16, true); }
+			case Op.LoadDq(var d, var m) -> { access(s, m.addr(), d.wide() ? 32 : 16, false); s.v[d.asReg().code()] = true; }
+			case Op.StoreDq(var m, var x) -> { readV(s, x.asReg()); access(s, m.addr(), x.wide() ? 32 : 16, true); }
+			case Op.BroadcastI(var d, var x) -> { readV(s, x); s.v[d.asReg().code()] = true; }
+			case Op.ExtractI128(var d, var x, var half) -> { readV(s, (Reg) x); s.v[d.code()] = true; }
+			case Op.MovdIn(var d, var x) -> { read(s, x); s.v[d.code()] = true; }
+			case Op.MovdOut(var d, var x) -> { readV(s, (Reg) x); s.g[d.code()] = Val.ANY; }
+			case Op.Pextrd(var d, var x, var lane) -> { readV(s, (Reg) x); s.g[d.code()] = Val.ANY; }
 			case Op.Broadcast(var d, var m) -> { access(s, m.addr(), 4, false); s.v[d.asReg().code()] = true; }
 			case Op.LoadSs(var d, var m) -> { access(s, m.addr(), 4, false); s.v[d.code()] = true; }
 			case Op.StoreSs(var m, var x) -> { readV(s, (Reg) x); access(s, m.addr(), 4, true); }

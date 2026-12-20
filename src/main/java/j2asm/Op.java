@@ -23,6 +23,18 @@ sealed interface Op extends Line {
 	record Shift(Sh op, R64 d, int n) implements Op, Clobbers { public Shift { if (n < 1 || n > 63) throw new AsmError("shift count must be 1..63, not " + n); } }
 	record Imul(R64 d, R64 s) implements Op, Clobbers {}
 	record Cmov(Cond c, R64 d, R64 s) implements Op, Uses {}
+	record ImulImm(R64 d, R64 s, int v) implements Op, Clobbers {}
+	record ImulM(R64 d, Mem64 m) implements Op, Clobbers {}
+	record Vzeroupper() implements Op, Keeps {}
+	record Movsxd(R64 d, Src32 s) implements Op, Keeps {}
+	record BroadcastX(Vec<?> d, Xmm s) implements Op, Keeps {}
+	record LoadDq(Vec<?> d, VMem<?> m) implements Op, Keeps {}
+	record StoreDq(VDst<?> d, Vec<?> s) implements Op, Keeps {}
+	record BroadcastI(Vec<?> d, SsSrc s) implements Op, Keeps {}
+	record ExtractI128(Xmm d, Ymm s, int half) implements Op, Keeps { public ExtractI128 { if (half != 0 && half != 1) throw new AsmError("a ymm register has halves 0 and 1, not " + half); } }
+	record MovdIn(Xmm d, R32 s) implements Op, Keeps {}
+	record MovdOut(R32 d, Xmm s) implements Op, Keeps {}
+	record Pextrd(R32 d, Xmm s, int lane) implements Op, Keeps { public Pextrd { if (lane < 0 || lane > 3) throw new AsmError("an xmm register has lanes 0 to 3, not " + lane); } }
 	record Arith(V op, Vec<?> d, Vec<?> a, VSrc<?> b) implements Op, Keeps {}
 	record Scalar(V op, Xmm d, Xmm a, SsSrc b) implements Op, Keeps {}
 	record Load(Vec<?> d, VMem<?> m) implements Op, Keeps {}
@@ -40,7 +52,7 @@ sealed interface Op extends Line {
 			case Mov64 i -> List.of(i.d); case MovImm i -> List.of(i.d); case Mov32 i -> List.of(i.d); case Lea i -> List.of(i.d); case Not i -> List.of(i.d);
 			case Cpuid i -> List.of(R64.RAX, R64.RBX, R64.RCX, R64.RDX); case Xgetbv i -> List.of(R64.RAX, R64.RDX);
 			case Alu64 i -> i.op == Alu.CMP ? List.of() : List.of(i.d); case Alu32 i -> i.op == Alu.CMP ? List.of() : List.of(i.d);
-			case Neg i -> List.of(i.d); case Bump i -> List.of(i.d); case Shift i -> List.of(i.d); case Imul i -> List.of(i.d); case Cmov i -> List.of(i.d);
+			case Neg i -> List.of(i.d); case Bump i -> List.of(i.d); case Shift i -> List.of(i.d); case Imul i -> List.of(i.d); case ImulImm i -> List.of(i.d); case ImulM i -> List.of(i.d); case Vzeroupper i -> List.of(); case Movsxd i -> List.of(i.d); case BroadcastX i -> List.of(i.d.asReg()); case LoadDq i -> List.of(i.d.asReg()); case StoreDq i -> List.of(); case BroadcastI i -> List.of(i.d.asReg()); case ExtractI128 i -> List.of(i.d); case MovdIn i -> List.of(i.d); case MovdOut i -> List.of(i.d); case Pextrd i -> List.of(i.d); case Cmov i -> List.of(i.d);
 			case Arith i -> List.of(i.d.asReg()); case Scalar i -> List.of(i.d); case Load i -> List.of(i.d.asReg()); case Broadcast i -> List.of(i.d.asReg());
 			case LoadSs i -> List.of(i.d); case Extract128 i -> List.of(i.d);
 			case Store64 i -> List.of(); case Store32 i -> List.of(); case AluM64 i -> List.of(); case Test i -> List.of(); case Store i -> List.of(); case StoreSs i -> List.of();
@@ -50,16 +62,16 @@ sealed interface Op extends Line {
 	/** The CPU feature it needs, or null for the baseline. */
 	default Feature needs() {
 		return switch (this) {
-			case Arith i -> i.op == V.VPADDD && !i.d.wide() ? Feature.AVX : i.op.needs;
+			case Arith i -> i.op.integer() && !i.d.wide() ? Feature.AVX : i.op.needs;
 			case Scalar i -> i.op.needs;
-			case Load i -> Feature.AVX; case Store i -> Feature.AVX; case Broadcast i -> Feature.AVX; case LoadSs i -> Feature.AVX; case StoreSs i -> Feature.AVX; case Extract128 i -> Feature.AVX;
+			case Load i -> Feature.AVX; case Store i -> Feature.AVX; case Broadcast i -> Feature.AVX; case LoadSs i -> Feature.AVX; case StoreSs i -> Feature.AVX; case Extract128 i -> Feature.AVX; case BroadcastX i -> Feature.AVX2; case Vzeroupper i -> Feature.AVX; case LoadDq i -> Feature.AVX; case StoreDq i -> Feature.AVX; case BroadcastI i -> Feature.AVX2; case ExtractI128 i -> Feature.AVX2; case MovdIn i -> Feature.AVX; case MovdOut i -> Feature.AVX; case Pextrd i -> Feature.AVX;
 			default -> null;
 		};
 	}
 	/** Its memory operand, or null. */
 	default Addr memory() {
 		return switch (this) {
-			case Mov64 i when i.s instanceof Mem m -> m.addr(); case Mov32 i when i.s instanceof Mem m -> m.addr();
+			case Mov64 i when i.s instanceof Mem m -> m.addr(); case Mov32 i when i.s instanceof Mem m -> m.addr(); case Movsxd i when i.s instanceof Mem m -> m.addr(); case ImulM i -> i.m.addr(); case LoadDq i -> i.m.addr(); case StoreDq i -> i.d.addr(); case BroadcastI i when i.s instanceof Mem m -> m.addr();
 			case Alu64 i when i.s instanceof Mem m -> m.addr(); case Alu32 i when i.s instanceof Mem m -> m.addr();
 			case Arith i when i.b instanceof Mem m -> m.addr(); case Scalar i when i.b instanceof Mem m -> m.addr();
 			case Store64 i -> i.d.addr(); case Store32 i -> i.d.addr(); case AluM64 i -> i.d.addr();
