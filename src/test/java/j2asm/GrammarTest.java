@@ -9,8 +9,8 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Wrong assembly must not compile. Each snippet is given to javac from outside the package; the good ones prove the harness itself works. */
 class GrammarTest {
 	static boolean compiles(String expr) {
-		var src = "import j2asm.*; import j2asm.El.*; import static j2asm.Asm.*; import static j2asm.Cond.*; import static j2asm.R64.*; import static j2asm.R32.*; import static j2asm.Ymm.*; import static j2asm.Xmm.*; import java.lang.foreign.MemorySegment;\n"
-			+ "class T { static Label l = new Label(); Ro<F32> a; Ro<F32> b; Rw<F32> w; Rw<I64> q; Num n; MemorySegment seg; Call3<MemorySegment, MemorySegment, Long, Float> dot; Object o = " + expr + "; }";
+		var src = "import j2asm.*; import j2asm.El.*; import static j2asm.Asm.*; import static j2asm.Cond.*; import static j2asm.R64.*; import static j2asm.R32.*; import static j2asm.Ymm.*; import static j2asm.Xmm.*; import static j2asm.Reg8.*; import static j2asm.Reg16.*; import java.lang.foreign.MemorySegment;\n"
+			+ "class T { static Label l = new Label(); Ro<F32> a; Ro<F32> b; Rw<F32> w; Rw<I64> q; Rw<I8> b8; Ro<I8> r8; Rw<I16> b16; Num n; MemorySegment seg; Call3<MemorySegment, MemorySegment, Long, Float> dot; Object o = " + expr + "; }";
 		var file = new SimpleJavaFileObject(URI.create("string:///T.java"), JavaFileObject.Kind.SOURCE) {
 			@Override public CharSequence getCharContent(boolean b) { return src; }
 		};
@@ -24,6 +24,7 @@ class GrammarTest {
 			"block(add(a, 128), mov(R10, a)).ret()", "block(l, add(RAX, n)).when(dec(n), NE, l).orElse(l)", "block(l).when(cmp(RAX, n), B, l).orElse(l)",
 			"block(on(cmp(RAX, RCX), cmov(G, RAX, RCX), mov(RDX, RAX), cmov(B, RDX, RCX))).ret()", "block(l).whenFlags(E, l).orElse(l)",
 			"fn(in(f32), len(), retF32, (p, k) -> code(block(vmovss(XMM0, dword(p, 0))).ret()).given(p.has(k), k.atLeast(1)))",
+			"movzx(EAX, byte_(b8, RAX, 3))", "movzx(R11D, word(b16, n))", "mov(byte_(b8, 1), AL)", "mov(word(b16, RAX), R10W)", "mov(byte_(b8, 1), 255)", "mov(RAX, qword(b8, RAX))", "movzx(EAX, word(r8, 5))", "mov(dword(b16, 0), EAX)", "vmovdqu(YMM0, ymmword(r8, RAX))",
 			"dot.call(seg, seg, 64L)")) assertTrue(compiles(s), s);
 	}
 	@Test void bad() {
@@ -34,6 +35,7 @@ class GrammarTest {
 			// memory only over a declared pointer, of its element size, in its direction
 			"mov(RAX, qword(RCX, 8))", "mov(EAX, dword(n, 0))", "mov(RAX, qword(a, 0))", "mov(dword(a, 0), EAX)", "vmovups(ymmword(a, RAX), YMM0)",
 			"vmovups(YMM0, ymmword(a, b))", "vmovups(YMM0, ymmword(a, EAX))", "a.has(b)",
+			"mov(EAX, byte_(b8, 0))", "mov(AL, byte_(b8, 0))", "mov(byte_(b8, 0), EAX)", "mov(byte_(b8, 0), AX)", "mov(word(b16, 0), AL)", "mov(byte_(r8, 0), AL)", "byte_(b16, 0)", "byte_(a, 0)", "word(a, 0)", "word(q, 0)", "movzx(RAX, byte_(b8, 0))", "movzx(EAX, dword(a, 0))", "add(RAX, byte_(b8, 0))",
 			// flags
 			"block(l, dec(RCX)).when(NE, l)", "block(l).when(dec(RCX), A, l)", "block(l).when(mov(RAX, RCX), E, l)", "block(l).when(shl(RAX, 3), E, l)",
 			"block(cmp(RAX, RCX), cmov(G, RAX, RCX))", "on(cmp(RAX, RCX), add(RAX, 1), cmov(G, RAX, RCX))",

@@ -71,7 +71,7 @@ sealed interface Op extends Line {
 		return switch (this) {
 			case Mov64 i -> i.s instanceof Gpr64 g ? List.of(g.reg()) : List.of();
 			case Mov32 i -> i.s instanceof R32 r ? List.of(wide(r)) : List.of();
-			case MovImm _, Store64 _, Store32 _, AluM64 _, Test _, Load _, Store _, Broadcast _, LoadSs _, StoreSs _, Extract128 _, LoadDq _, StoreDq _, BroadcastI _, ExtractI128 _, MovdOut _, Pextrd _, Vzeroupper _, Arith _, Scalar _, BroadcastX _ -> List.of();
+			case MovImm _, Store64 _, Store32 _, AluM64 _, Test _, Movzx _, Store8 _, Store16 _, Load _, Store _, Broadcast _, LoadSs _, StoreSs _, Extract128 _, LoadDq _, StoreDq _, BroadcastI _, ExtractI128 _, MovdOut _, Pextrd _, Vzeroupper _, Arith _, Scalar _, BroadcastX _ -> List.of();
 			case Lea i -> i.a.index() == null ? List.of(i.a.base()) : List.of(i.a.base(), i.a.index());
 			case Not i -> List.of(i.d); case Neg i -> List.of(i.d); case Bump i -> List.of(i.d); case Shift i -> List.of(i.d);
 			case Cpuid _ -> List.of(R64.RAX, R64.RCX); case Xgetbv _ -> List.of(R64.RCX);
@@ -81,7 +81,6 @@ sealed interface Op extends Line {
 			case Movsxd i -> i.s instanceof R32 r ? List.of(wide(r)) : List.of();
 			case Cmov i -> List.of(i.d, i.s);
 			case MovdIn i -> List.of(wide(i.s));
-			case Movzx _, Store8 _, Store16 _ -> throw noRule(this);
 			case Group _ -> throw new IllegalStateException("a group is lowered first");
 		};
 	}
@@ -102,8 +101,7 @@ sealed interface Op extends Line {
 			case Store i -> List.of(i.s.asReg()); case StoreDq i -> List.of(i.s.asReg());
 			case Extract128 i -> List.of(i.s); case ExtractI128 i -> List.of(i.s); case Pextrd i -> List.of(i.s);
 			case Mov64 _, MovImm _, Store64 _, Mov32 _, Store32 _, Lea _, Not _, Cpuid _, Xgetbv _, Alu64 _, AluM64 _, Alu32 _, Test _, Neg _, Bump _, Shift _, Imul _, ImulImm _, ImulM _, Cmov _, Movsxd _, Vzeroupper _,
-				Scalar _, Load _, LoadDq _, Broadcast _, BroadcastX _, BroadcastI _, LoadSs _, StoreSs _, MovdIn _, MovdOut _ -> List.of();
-			case Movzx _, Store8 _, Store16 _ -> throw noRule(this);
+				Scalar _, Load _, LoadDq _, Broadcast _, BroadcastX _, BroadcastI _, LoadSs _, StoreSs _, MovdIn _, MovdOut _, Movzx _, Store8 _, Store16 _ -> List.of();
 			case Group _ -> throw new IllegalStateException("a group is lowered first");
 		};
 	}
@@ -119,8 +117,7 @@ sealed interface Op extends Line {
 			case StoreSs i -> List.of(i.s); case BroadcastX i -> List.of(i.s); case MovdOut i -> List.of(i.s);
 			case BroadcastI i -> i.s instanceof Xmm r ? List.of(r) : List.of();
 			case Mov64 _, MovImm _, Store64 _, Mov32 _, Store32 _, Lea _, Not _, Cpuid _, Xgetbv _, Alu64 _, AluM64 _, Alu32 _, Test _, Neg _, Bump _, Shift _, Imul _, ImulImm _, ImulM _, Cmov _, Movsxd _, Vzeroupper _,
-				Arith _, Load _, LoadDq _, Broadcast _, LoadSs _, Store _, StoreDq _, Extract128 _, ExtractI128 _, MovdIn _, Pextrd _ -> List.of();
-			case Movzx _, Store8 _, Store16 _ -> throw noRule(this);
+				Arith _, Load _, LoadDq _, Broadcast _, LoadSs _, Store _, StoreDq _, Extract128 _, ExtractI128 _, MovdIn _, Pextrd _, Movzx _, Store8 _, Store16 _ -> List.of();
 			case Group _ -> throw new IllegalStateException("a group is lowered first");
 		};
 	}
@@ -134,8 +131,7 @@ sealed interface Op extends Line {
 			case Scalar i -> i.op.accumulates() ? i.d : i.a;
 			case Arith _, Load _, LoadDq _, Broadcast _, BroadcastX _, BroadcastI _, LoadSs _, Extract128 _, ExtractI128 _, MovdIn _ -> null; // written whole: lanes the instruction does not fill are cleared
 			case Mov64 _, MovImm _, Store64 _, Mov32 _, Store32 _, Lea _, Not _, Cpuid _, Xgetbv _, Alu64 _, AluM64 _, Alu32 _, Test _, Neg _, Bump _, Shift _, Imul _, ImulImm _, ImulM _, Cmov _, Movsxd _, Vzeroupper _,
-				Store _, StoreDq _, StoreSs _, MovdOut _, Pextrd _ -> null; // no vector register is written
-			case Movzx _, Store8 _, Store16 _ -> throw noRule(this);
+				Store _, StoreDq _, StoreSs _, MovdOut _, Pextrd _, Movzx _, Store8 _, Store16 _ -> null; // no vector register is written
 			case Group _ -> throw new IllegalStateException("a group is lowered first");
 		};
 	}
