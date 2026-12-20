@@ -100,7 +100,8 @@ sealed interface Op extends Line {
 			case Movsxd i -> i.s instanceof R32 r ? List.of(wide(r)) : List.of();
 			case Cmov i -> List.of(i.d, i.s);
 			case MovdIn i -> List.of(wide(i.s));
-			case Widen _, WidenLoad _, Spread _, SpreadX _, ShiftV _, Shufd _, Perm128 _, MovqIn _, MovqOut _, MovqLoad _, MovqStore _, MovqCopy _ -> throw noRule(this);
+			case MovqIn i -> List.of(i.s); // all 64 bits of it
+			case Widen _, WidenLoad _, Spread _, SpreadX _, ShiftV _, Shufd _, Perm128 _, MovqOut _, MovqLoad _, MovqStore _, MovqCopy _ -> List.of(); // vector registers and memory only, and no pointer is ever in those
 			case Group _ -> throw new IllegalStateException("a group is lowered first");
 		};
 	}
@@ -122,7 +123,11 @@ sealed interface Op extends Line {
 			case Extract128 i -> List.of(i.s); case ExtractI128 i -> List.of(i.s); case Pextrd i -> List.of(i.s);
 			case Mov64 _, MovImm _, Store64 _, Mov32 _, Store32 _, Lea _, Not _, Cpuid _, Xgetbv _, Alu64 _, AluM64 _, Alu32 _, Test _, Neg _, Bump _, Shift _, Imul _, ImulImm _, ImulM _, Cmov _, Movsxd _, Vzeroupper _,
 				Scalar _, Load _, LoadDq _, Broadcast _, BroadcastX _, BroadcastI _, LoadSs _, StoreSs _, MovdIn _, MovdOut _, Movzx _, Store8 _, Store16 _ -> List.of();
-			case Widen _, WidenLoad _, Spread _, SpreadX _, ShiftV _, Shufd _, Perm128 _, MovqIn _, MovqOut _, MovqLoad _, MovqStore _, MovqCopy _ -> throw noRule(this);
+			case Widen i -> i.op.bytes(i.d.wide()) > 4 ? List.of(i.s) : List.of(); // 8 or 16 bytes; the one that reads 4 stays in the lowest lane
+			case ShiftV i -> List.of(i.s.asReg()); case Shufd i -> i.s instanceof Vec<?> r ? List.of(r.asReg()) : List.of();
+			case Perm128 i -> i.b instanceof Vec<?> r ? List.of(i.a, r.asReg()) : List.of(i.a);
+			case MovqOut i -> List.of(i.s); case MovqStore i -> List.of(i.s); case MovqCopy i -> List.of(i.s); // 64 bits are the lowest two lanes
+			case WidenLoad _, Spread _, SpreadX _, MovqIn _, MovqLoad _ -> List.of();
 			case Group _ -> throw new IllegalStateException("a group is lowered first");
 		};
 	}
@@ -139,7 +144,8 @@ sealed interface Op extends Line {
 			case BroadcastI i -> i.s instanceof Xmm r ? List.of(r) : List.of();
 			case Mov64 _, MovImm _, Store64 _, Mov32 _, Store32 _, Lea _, Not _, Cpuid _, Xgetbv _, Alu64 _, AluM64 _, Alu32 _, Test _, Neg _, Bump _, Shift _, Imul _, ImulImm _, ImulM _, Cmov _, Movsxd _, Vzeroupper _,
 				Arith _, Load _, LoadDq _, Broadcast _, LoadSs _, Store _, StoreDq _, Extract128 _, ExtractI128 _, MovdIn _, Pextrd _, Movzx _, Store8 _, Store16 _ -> List.of();
-			case Widen _, WidenLoad _, Spread _, SpreadX _, ShiftV _, Shufd _, Perm128 _, MovqIn _, MovqOut _, MovqLoad _, MovqStore _, MovqCopy _ -> throw noRule(this);
+			case Widen i -> i.op.bytes(i.d.wide()) > 4 ? List.of() : List.of(i.s); case SpreadX i -> List.of(i.s);
+			case WidenLoad _, Spread _, ShiftV _, Shufd _, Perm128 _, MovqIn _, MovqOut _, MovqLoad _, MovqStore _, MovqCopy _ -> List.of();
 			case Group _ -> throw new IllegalStateException("a group is lowered first");
 		};
 	}
@@ -154,7 +160,8 @@ sealed interface Op extends Line {
 			case Arith _, Load _, LoadDq _, Broadcast _, BroadcastX _, BroadcastI _, LoadSs _, Extract128 _, ExtractI128 _, MovdIn _ -> null; // written whole: lanes the instruction does not fill are cleared
 			case Mov64 _, MovImm _, Store64 _, Mov32 _, Store32 _, Lea _, Not _, Cpuid _, Xgetbv _, Alu64 _, AluM64 _, Alu32 _, Test _, Neg _, Bump _, Shift _, Imul _, ImulImm _, ImulM _, Cmov _, Movsxd _, Vzeroupper _,
 				Store _, StoreDq _, StoreSs _, MovdOut _, Pextrd _, Movzx _, Store8 _, Store16 _ -> null; // no vector register is written
-			case Widen _, WidenLoad _, Spread _, SpreadX _, ShiftV _, Shufd _, Perm128 _, MovqIn _, MovqOut _, MovqLoad _, MovqStore _, MovqCopy _ -> throw noRule(this);
+			case Widen _, WidenLoad _, Spread _, SpreadX _, ShiftV _, Shufd _, Perm128 _, MovqIn _, MovqLoad _, MovqCopy _ -> null; // written whole: the lanes above the result are cleared
+			case MovqOut _, MovqStore _ -> null; // no vector register is written
 			case Group _ -> throw new IllegalStateException("a group is lowered first");
 		};
 	}
@@ -188,7 +195,6 @@ sealed interface Op extends Line {
 	private static Feature integer(Vec<?> d) { return d.wide() ? Feature.AVX2 : Feature.AVX; }
 	private static void imm8(int v, String what) { if (v < 0 || v > 255) throw new AsmError(what + " is a number from 0 to 255, not " + v); }
 	private static Addr of(Object operand) { return operand instanceof Mem m ? m.addr() : null; }
-	static AsmError noRule(Op i) { return new AsmError("the verifier has no rule for this instruction yet, so it is refused: " + Print.line(i)); }
 	/** A constant that a store of so many bits can hold, read as signed or as unsigned. */
 	private static void fits(Object s, int bits) { if (s instanceof Imm i && (i.v() < -(1 << bits - 1) || i.v() >= 1 << bits)) throw new AsmError(i.v() + " does not fit in " + bits + " bits"); }
 	/** Groups taken apart, in order. */
