@@ -5,7 +5,7 @@ import java.util.*;
 /**
  * A declared function. C is the Java type it is called through, which follows from the declaration. The body is built at each assembly, for the calling
  * convention asked for, so one Fn serves Windows, Linux, the JVM and native builds. To check its registers it is built for the other convention too, and once
- * with the parameters in registers that no system uses (see Names), so it must give the same lines every time.
+ * with the parameters in registers that no system uses. It must give the same lines every time, but for the registers, and is refused when it does not (see Names).
  */
 public final class Fn<C> {
 	interface Build { Body of(Object[] args); }

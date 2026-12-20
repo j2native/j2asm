@@ -46,8 +46,8 @@ class ProcessorTest {
 				var rules = Names.of(Forms.function(k, 32), null, null); assertEquals(2, rules.size(), text); // what the rule about names is told, for each system; the instruction is the eighth of its function
 				for (var n : rules) {
 					var u = n.uses.getFirst().get(7); assertEquals(op.getClass(), u.op().getClass());
-					for (var r : op.writes()) assertTrue((u.writes() & Names.bit(r)) != 0, () -> "the rule about names misses that " + r.text() + " is written: " + text);
-					if (op.memory() != null && !(op instanceof Op.Lea)) assertTrue((u.readsParams() & Names.bit(n.regs.get(2))) != 0, () -> "the rule about names misses the register of the address: " + text);
+					for (var r : op.writes()) assertTrue(u.writes(r), () -> "the rule about names misses that " + r.text() + " is written: " + text);
+					if (op.memory() != null && !(op instanceof Op.Lea)) assertTrue(u.reads(n.regs.get(2)), () -> "the rule about names misses the register of the address: " + text);
 				}
 				List<Reg> whole = op.readsWhole(), low = op.readsLow(); var upper = op.upperFrom();
 				for (var r : whole) declared.add(name + " whole"); for (var r : low) declared.add(name + " low"); for (var r : op.valueSources()) declared.add(name + " general");
@@ -63,7 +63,7 @@ class ProcessorTest {
 						var other = arena.allocate(Forms.BYTES, 32).copyFrom(in); fill(other, 32 * r + 4 * part, part == 0 ? 4 : 28);
 						var diff = written.contains(32 * r) ? differs(base, run(f, other, mem, arena), 0, 0) : differs(base, run(f, other, mem, arena), 32 * r, 32 * r + 32);
 						if (diff.isEmpty()) continue;
-						for (var n : rules) { var v = Xmm.values()[r]; assertTrue((n.uses.getFirst().get(7).reads() & Names.bit(v)) != 0, () -> "the rule about names misses that " + v.text() + " is read: " + text); }
+						for (var n : rules) { var v = Xmm.values()[r]; assertTrue(n.uses.getFirst().get(7).reads(v), () -> "the rule about names misses that " + v.text() + " is read: " + text); }
 						var reg = r; var isWhole = whole.stream().anyMatch(x -> x.code() == reg); var isLow = low.stream().anyMatch(x -> x.code() == reg);
 						if (part == 0) { assertTrue(isWhole || isLow, () -> text + " reads the lowest lane of register " + reg + ", which it does not declare"); seen.add(name + (isLow ? " low" : " whole")); continue; }
 						if (isWhole) { seen.add(name + " whole"); continue; }
@@ -75,7 +75,7 @@ class ProcessorTest {
 						var at = 128 + 8 * g; var reg = Forms.GENERAL[g];
 						var other = arena.allocate(Forms.BYTES, 32).copyFrom(in); other.set(JAVA_LONG, at, rnd.nextLong());
 						var diff = written.contains(at) ? differs(base, run(f, other, mem, arena), 0, 0) : differs(base, run(f, other, mem, arena), at, at + 8);
-						if (!diff.isEmpty()) for (var n : rules) assertTrue((n.uses.getFirst().get(7).reads() & Names.bit(reg)) != 0, () -> "the rule about names misses that " + reg.text() + " is read: " + text);
+						if (!diff.isEmpty()) for (var n : rules) assertTrue(n.uses.getFirst().get(7).reads(reg), () -> "the rule about names misses that " + reg.text() + " is read: " + text);
 						diff.clear(Forms.BYTES, Forms.BYTES + 32); // what goes to memory is checked at the store itself
 						if (diff.isEmpty()) continue;
 						assertTrue(op.valueSources().contains(reg), () -> text + " computes its result from " + reg.text() + ", which it does not declare");

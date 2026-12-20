@@ -101,16 +101,23 @@ class TwoNamesTest {
 		faults("reads argument 2, but on Linux that lives in rsi", fn(int64(), int64(), retI64, (a, b) -> { var t = b.reg() == RSI ? RSI : R9; return code(block(mov(t, 5L), mov(RAX, b), add(RAX, t)).ret()).saving(RSI); }), 1, 7);
 		refused("reads argument 2, but on Windows that lives in xmm1", fn(int64(), float32(), retF32, (a, k) -> { var t = k == XMM0 ? XMM2 : XMM1; return code(block(vmovd(t, EAX(a)), vaddss(XMM0, k, k)).ret()); }));
 	}
-	/** Once this gave 18 on Windows and 19 on Linux, where both values were in rcx. */
+	/** Once this gave 18 on Windows and 19 on Linux, where u was written over t in rcx before t was read. */
 	@Test void twoValuesInOneRegister() {
-		Fn<Call2<Long, Long, Long>> f = fn(int64(), int64(), retI64, (a, b) -> { R64 t = free(a), u = free(a, b); return code(block(mov(RAX, b), mov(t, 5L), mov(u, 6L), add(RAX, t), add(RAX, u)).ret()); });
-		refused("mov rcx, 6: on Linux rcx stands for two values of the function's own, and on Windows each has a register, rdx and r8", f);
-		for (var abi : Abi.values()) assertThrows(AsmError.class, () -> Managed.link(f, 1000, abi));
+		faults("add rax, rcx: on Linux rcx holds what 'b: mov rcx, 6' has written, which on Windows is in r8, but there this reads rdx",
+			fn(int64(), int64(), retI64, (a, b) -> { R64 t = free(a), u = free(a, b); return code(block(mov(RAX, b), mov(t, 5L), mov(u, 6L), add(RAX, t), add(RAX, u)).ret()); }), 1, 7);
 		gives(18, fn(int64(), int64(), retI64, (a, b) -> { R64 t = free(a, b), u = free(a, b, t); return code(block(mov(RAX, b), mov(t, 5L), mov(u, 6L), add(RAX, t), add(RAX, u)).ret()); }), 1, 7);
-		refused("ret: on Windows rax stands for two values", fn(int64(), int64(), retI64, (a, b) -> code(block(mov(a.reg() == RCX ? RAX : R10, 5L)).ret())));
+		refused("ret: on Windows rax holds what 'b: mov rax, 5' has written, which on Linux is in r10, but there this reads rax", fn(int64(), int64(), retI64, (a, b) -> code(block(mov(a.reg() == RCX ? RAX : R10, 5L)).ret())));
 	}
+	/** Registers may differ from one build to the next. Nothing else may: not the number of lines, a constant, a condition, the block that is next, or the contract. */
 	@Test void aBodyThatComesOutDifferent() {
 		var n = new int[1]; assertTrue(assertThrows(AsmError.class, () -> asm(fn(int64(), retI64, a -> code(n[0]++ % 2 == 0 ? block(mov(RAX, a)).ret() : block(mov(RAX, a), inc(RAX)).ret())))).getMessage().contains("came out different"));
+		refused("in block 'b' it has 'mov rax, 1' for Windows and 'mov rax, 2' for Linux", fn(int64(), retI64, a -> code(block(mov(RAX, a.reg() == RCX ? 1L : 2L)).ret())));
+		refused("in block 'b' it has 'ret' for Windows and 'mov rax, rcx' for Linux", fn(int64(), retI64, a -> { var s = new ArrayList<Straight>(); if (a.reg() != RCX) s.add(mov(RCX, a)); s.add(mov(RAX, RCX)); return code(block(s.toArray(Straight[]::new)).ret()); }));
+		refused("it has one contract for Windows and another one for Linux", fn(in(i64), retI64, p -> code(block(mov(RAX, qword(p, 0))).ret()).given(p.has(p.reg() == RCX ? 1 : 2))));
+		for (var target : List.of(false, true)) refused(target ? "'jl to block 2 or else 3' for Windows and 'jl to block 3 or else 2' for Linux" : "'jl to block 2 or else 3' for Windows and 'jg to block 2 or else 3' for Linux", fn(int64(), retI64, a -> {
+			var one = new Label("one"); var two = new Label("two"); var turned = a.reg() != RCX;
+			return code(block(mov(RAX, 1L)).when(cmp(a, 0), turned && !target ? G : L, turned && target ? two : one).orElse(turned && target ? one : two), block(one, mov(RAX, 2L)).ret(), block(two).ret());
+		}));
 		for (var abi : Abi.values()) for (var managed : List.of(false, true)) { // two lines that are there the first time only, in the body that was going to run: c was lost on Windows
 			var once = new ArrayDeque<Straight>(List.of(mov(R8, 5L), mov(R10, R8)));
 			Fn<Call3<Long, Long, Long, Long>> f = fn(int64(), int64(), int64(), retI64, (a, b, c) -> { var s = new ArrayList<>(once); once.clear(); s.add(mov(RAX, c)); s.add(add(RAX, R10)); return code(block(s.toArray(Straight[]::new)).ret()); });
