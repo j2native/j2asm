@@ -1,6 +1,7 @@
 package j2asm;
 
 import java.lang.foreign.*;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import static j2asm.Asm.*;
 import static j2asm.R32.*;
@@ -26,7 +27,7 @@ class BothSystemsTest {
 	@Test void aCounterOutsideTheLambda() {
 		var next = new int[1];
 		Fn<Call1<MemorySegment, Long>> f = fn(in(i64), retI64, p -> code(block(mov(RAX, qword(p, next[0]++)), add(RAX, qword(p, next[0]++))).ret()).given(p.has(64)));
-		refused("the body came out different: in block 'b' it has 'mov rax, qword ptr [rcx", f); refused("nothing outside the lambda may change between two builds, as a counter or an iterator does", f);
+		refused("the body came out different: in block 'b' it has 'mov rax, qword ptr [r", f); refused("nothing outside the lambda may change between two builds, as a counter or an iterator does", f);
 		assertThrows(AsmError.class, () -> Managed.link(f)); try (var jit = new Jit()) { assertThrows(AsmError.class, () -> jit.link(f)); }
 		var table = new long[] { 5, 6 }; gives(19, fn(int64(), int64(), retI64, (a, b) -> code(block(mov(RAX, table[0]), mov(R10, table[1]), add(RAX, R10), add(RAX, a), add(RAX, b)).ret())), 1, 7); // what is only read may lie there
 	}
@@ -40,11 +41,28 @@ class BothSystemsTest {
 		gives(7, fn(int64(), int64(), retI64, (a, b) -> code(block(mov(EAX, R32.values()[b.reg().code()])).ret())), 1, 7);
 		gives(7, fn(int64(), int64(), retI64, (a, b) -> code(block(mov(EAX, low(b))).ret())), 1, 7);
 	}
-	/** What is written through the helper is written to b, on both systems. Where the parameters are in other registers the helper says eax, and that does not matter. */
+	/** The helper is right for the two systems and says eax where the parameters are in other registers. To read that is enough. To write it is not: it could as well be a register taken by mistake, as in the next test. */
 	@Test void anArgumentCutToItsLowHalf() {
 		gives(7, fn(int64(), int64(), retI64, (a, b) -> code(block(mov(R32.values()[b.reg().code()], R32.values()[b.reg().code()]), mov(RAX, b)).ret())), 1, 0x5_0000_0007L);
-		gives(7, fn(int64(), int64(), retI64, (a, b) -> code(block(mov(low(b), low(b)), mov(RAX, b)).ret())), 1, 0x5_0000_0007L);
+		refused("If a helper gave you rdx for the argument itself, to read or to write, it has to answer right for every register", fn(int64(), int64(), retI64, (a, b) -> code(block(mov(low(b), low(b)), mov(RAX, b)).ret())));
 	}
+	/** d was forgotten, and the first free register is the one of d on both systems. */
+	@Test void theLastArgumentForgotten() {
+		refused("reads argument 4, but on Windows that lives in r9", fn(int64(), int64(), int64(), int64(), retI64, (a, b, c, d) -> { var t = free(a, b, c); return code(block(mov(t, 5L), mov(RAX, d), add(RAX, t)).ret()); }));
+	}
+	/** An iterator outside the lambda gives out these registers, one at each build. The build for the same system once more shows it, whatever the others get. */
+	static void givenOut(R64... registers) {
+		for (var abi : Abi.values()) for (var managed : List.of(false, true)) {
+			var pool = List.of(registers).iterator();
+			Fn<Call2<Long, Long, Long>> f = fn(int64(), int64(), retI64, (a, b) -> { var t = pool.next(); return code(block(mov(t, 5L), mov(RAX, b)).ret()).saving(RSI, RBP); });
+			var e = assertThrows(AsmError.class, () -> { if (managed) Managed.link(f, 1000, abi); else asm(f, abi); });
+			assertTrue(e.getMessage().contains("and 'mov rsi, 5' when it was built once more"), e.getMessage());
+		}
+	}
+	/** Once this gave 5 on Windows, where rdx and rsi were taken for the two places of b, and b on Linux. */
+	@Test void registersGivenOutByAnIterator() { givenOut(RDX, RSI, R10, R11); }
+	/** The same with the register that b has in the third build. */
+	@Test void andTheThirdBuildAgrees() { givenOut(RDX, RSI, RBP, R11); }
 	/** r9 is free on Windows and r8 on Linux, so the first one is right on both. But Abi.host() names this machine in both builds, so on Linux the build for Windows has r8 as well. What to ask instead, the second one shows. */
 	@Test void aRegisterChosenByTheSystem() {
 		Fn<Call3<Long, Long, Long, Long>> asks = fn(int64(), int64(), int64(), retI64, (a, b, c) -> { var t = Abi.host() == Abi.WIN64 ? R9 : R8; return code(block(mov(t, 5L), mov(RAX, c), add(RAX, t)).ret()); });

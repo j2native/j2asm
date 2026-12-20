@@ -8,17 +8,19 @@ import java.util.*;
  * written under the same name, on every path, where the call itself writes the parameters under theirs.
  * <p>
  * An instruction does not say by which name a register came into it. So the body is built for each system, and once more with the parameters in registers that
- * no system gives them. A name is the register on this system together with the one on the other. It is a parameter's when these two are where the two systems
- * have that parameter, and the body's own otherwise: rdx is rdx on both, and what a body chose by looking at where a parameter lies (reg() is public) may be
- * r8 here and rcx there. Nobody can name two different registers but by way of reg(), so a name that has both of a parameter's is meant for it. Only where the
- * systems agree on the register, as for a first float in xmm0, does it take the third build to tell the parameter from the register's own name.
+ * no system gives them. A name is the register on this system together with the one on the other. It is a parameter's when it is that parameter's register in
+ * every build, and the body's own otherwise: rdx is rdx on both, and what a body chose by looking at where a parameter lies (reg() is public) may be r8 here and
+ * rcx there. The third build is for a body that looks for a free register and forgets a parameter. Both systems give out their registers in order, so what it
+ * takes is often that parameter's on both, and there the third build has something else.
  * <p>
  * Why that is enough. Say a read finds on Windows what instruction x wrote last to its register there, and on Linux what instruction y did. Both wrote under the
  * name that is read, so each of them wrote both registers, and neither can have come before the other: x is y. So, step by step, both systems read the same
- * values, write the same and branch the same way. It takes the same instructions in every build, which same(..) sees to.
+ * values, write the same and branch the same way. It takes the same instructions in every build, and the same registers when it is built for the same system
+ * again, which same(..) sees to: otherwise the body that is looked at is not the one that another link, or the other system, gets.
  * <p>
- * Where the systems agree on a parameter's register, what was written under the parameter's name may also be read by the register's own: a float result goes into
- * xmm0 too. The other way round the argument is gone. That would be so on both systems alike, and it is refused, because it is a mistake.
+ * What was written under a parameter's name may also be read by an own name of the same two registers: a first float is in xmm0 on both systems, where a float
+ * result goes as well. The other way round the argument is gone. That would be so on both systems alike, and it is refused: something was forgotten, or a helper
+ * that gives another name for the parameter has no right answer for the third build.
  */
 final class Names {
 	/** Marks a name as a parameter's. Below it are five bits for the register on the other system and five for the one on this, vector registers from 16. */
@@ -57,16 +59,22 @@ final class Names {
 	private final List<Reg> there, apart; private final int[] parameters;
 	private final State any = new State(); private final Transfer transfer = new Transfer(Map.of());
 
+	/** One build of the body, its text, and which one it is. */
+	private record Build(Body body, List<List<String>> text, String which) { Build(Body body, String which) { this(body, lines(body), which); } }
+
 	/**
 	 * One for each system the function can be assembled for. What one convention allows and the other does not (xmm8, rsi without saving it) is refused there and
 	 * not here. built is the body that is going to run, under the convention host: that one is looked at, since a copy of it may have come out different.
 	 */
 	static List<Names> of(Fn<?> fn, Abi host, Body built) {
-		var places = new ArrayList<List<Reg>>(); var builds = new ArrayList<Body>(); var out = new ArrayList<Names>();
-		for (var abi : Abi.values()) { var regs = abi.assign(fn.params); places.add(regs); builds.add(abi == host ? built : fn.body(abi, regs)); }
+		var places = new ArrayList<List<Reg>>(); var builds = new ArrayList<Build>(); var out = new ArrayList<Names>();
+		var runs = host == null ? null : new Build(built, "for " + system(host.ordinal()));
+		if (runs != null) same(runs, new Build(fn.body(host, host.assign(fn.params)), "when it was built once more"), true);
+		for (var abi : Abi.values()) { var regs = abi.assign(fn.params); places.add(regs); builds.add(abi == host ? runs : new Build(fn.body(abi, regs), "for " + system(abi.ordinal()))); }
 		var apart = new ArrayList<Reg>(); for (var p : fn.params) apart.add(p.kind == Kind.FLOAT32 ? Xmm.values()[8 + apart.size()] : APART.get(apart.size()));
-		places.add(apart); builds.add(fn.body(null, apart)); same(builds);
-		for (var abi : Abi.values()) if (allowed(builds.get(abi.ordinal()), abi)) out.add(new Names(fn, abi.ordinal(), places, builds));
+		places.add(apart); builds.add(new Build(fn.body(null, apart), "with its parameters in other registers"));
+		same(builds.get(0), builds.get(1), false); same(builds.get(0), builds.get(2), false);
+		for (var abi : Abi.values()) if (allowed(builds.get(abi.ordinal()).body, abi)) out.add(new Names(fn, abi.ordinal(), places, builds.stream().map(Build::body).toList()));
 		return out;
 	}
 	private static boolean allowed(Body body, Abi abi) { try { Lower.check(body, abi); return true; } catch (AsmError e) { return false; } }
@@ -76,15 +84,14 @@ final class Names {
 	}
 
 	// ---- the builds must be the same but for the registers: otherwise what is found out about one says nothing about the other ----
-	private static void same(List<Body> builds) {
-		var lines = builds.stream().map(Names::lines).toList(); var first = builds.getFirst(); var x = lines.getFirst();
-		for (var i = 1; i < builds.size(); i++) {
-			var y = lines.get(i); var second = i == Abi.SYSV.ordinal() ? " for Linux" : " when it was built once more";
-			if (x.size() != y.size()) throw changed("it has " + x.size() + " blocks for Windows and " + y.size() + second);
-			if (!first.contract.equals(builds.get(i).contract)) throw changed("it has one contract for Windows and another one" + second);
-			for (var b = 0; b < x.size(); b++) for (var k = 0; k < x.get(b).size(); k++) { // the last line of a block is its exit, and no other line is like one: so none is looked for behind it
-				var p = x.get(b).get(k); var q = y.get(b).get(k); if (!alike(p, q)) throw changed("in block '" + first.blocks.get(b).label + "' it has '" + p + "' for Windows and '" + q + "'" + second);
-			}
+	/** The same text in two builds, but for the registers, or with them when both were built for the same ones. */
+	private static void same(Build one, Build two, boolean registers) {
+		var x = one.text; var y = two.text;
+		if (x.size() != y.size()) throw changed("it has " + x.size() + " blocks " + one.which + " and " + y.size() + " " + two.which);
+		if (!one.body.contract.equals(two.body.contract)) throw changed("it has one contract " + one.which + " and another one " + two.which);
+		for (var b = 0; b < x.size(); b++) for (var k = 0; k < x.get(b).size(); k++) { // the last line of a block is its exit, and no other line is like one: so none is looked for behind it
+			var p = x.get(b).get(k); var q = y.get(b).get(k);
+			if (registers ? !p.equals(q) : !alike(p, q)) throw changed("in block '" + one.body.blocks.get(b).label + "' it has '" + p + "' " + one.which + " and '" + q + "' " + two.which);
 		}
 	}
 	private static AsmError changed(String how) {
@@ -140,7 +147,7 @@ final class Names {
 	}
 	private int name(Reg here, Reg second, Reg third) {
 		var own = number(here) | number(second) << 5;
-		for (var i = 0; i < parameters.length; i++) if (parameters[i] == (own | PARAMETER) && (here(own) != there(own) || number(apart.get(i)) == number(third))) return parameters[i];
+		for (var i = 0; i < parameters.length; i++) if (parameters[i] == (own | PARAMETER) && number(apart.get(i)) == number(third)) return parameters[i];
 		return own;
 	}
 	/** Operand by operand what an instruction reads, as the verifier sees it, and both operands of those that may be a zeroing. */
@@ -165,7 +172,8 @@ final class Names {
 	private String why(int read, int written, Use by) {
 		var r = text(here(read));
 		if ((read & PARAMETER) != 0) return " reads argument " + argument(read) + ", but on " + system + " that lives in " + r + ", and '" + by.text() + "' has written something else there: keep your own value in another register"
-			+ (here(read) >= 16 ? "" : " (rax; r10 and r11 with up to four parameters; rbx and r12 to r15 with saving(..)). If the body asks Abi.host() which one to take: that names this machine in the check of either system, so ask for the reg() of a parameter instead");
+			+ (here(read) >= 16 ? "" : " (rax; r10 and r11 with up to four parameters; rbx and r12 to r15 with saving(..)). If the body asks Abi.host() which one to take: that names this machine in the check of either system, so ask for the reg() of a parameter instead")
+			+ ((read ^ written) != PARAMETER ? "" : ". If a helper gave you " + r + " for the argument itself, to read or to write, it has to answer right for every register, also for those that no system uses, as " + (here(read) >= 16 ? "Ymm.values()[k.ordinal()]" : "R32.values()[a.reg().code()]") + " does");
 		if ((written & PARAMETER) == 0) return ": on " + system + " " + r + " holds what '" + by.text() + "' has written, which on " + other + " is in " + text(there(written)) + ", but there this reads " + text(there(read))
 			+ ": a register that you choose by where the parameters lie must keep its value until it is read, on both systems";
 		if (here(read) == there(read)) return " reads " + r + " by that name, and on " + system + " argument " + argument(written) + " is in it: use the argument's name from the lambda, which is right on every system";
