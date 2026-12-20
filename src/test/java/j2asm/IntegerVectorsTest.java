@@ -37,7 +37,7 @@ public class IntegerVectorsTest {
 	}
 	static Fn<Call3<MemorySegment, MemorySegment, Float, Void>> floats() {
 		return fn(in(f32), out(f32), float32(), retVoid, (a, b, k) -> code(block(
-			vmovups(YMM4, ymmword(a, 0)), vbroadcastss(YMM5, k), vmaxps(YMM0, YMM4, YMM5), vminps(YMM1, YMM4, YMM5), vsubps(YMM0, YMM0, YMM1), vmovups(ymmword(b, 0), YMM0),
+			vmovups(YMM4, ymmword(a, 0)), vbroadcastss(YMM5, k), vmaxps(YMM3, YMM4, YMM5), vminps(YMM1, YMM4, YMM5), vsubps(YMM3, YMM3, YMM1), vmovups(ymmword(b, 0), YMM3),
 			vmovss(XMM4, dword(a, 0)), vsubss(XMM4, XMM4, k), vmovss(dword(b, 0), XMM4)).ret()).given(a.has(8), b.has(8)));
 	}
 	static void run(Linker2 l) {
