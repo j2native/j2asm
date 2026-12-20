@@ -111,7 +111,7 @@ The ideas are not new. Typed Assembly Language (Morrisett and others) gave assem
 
 - 20,000 random instructions must encode to the same bytes as clang's assembler.
 - About 40 snippets of wrong assembly must be refused by javac, and some 30 wrong functions by the verifier, for the stated reason.
-- Random functions (30,000 per build, `-Dj2asm.fuzz=` for more): whatever the verifier accepts must run in managed mode without a fault, and give the same result and memory on the processor.
+- Random functions (50,000 per build, 20,000 of them with the buffer as the fifth or sixth parameter; `-Dj2asm.fuzz=` for more): whatever the verifier accepts must run in managed mode without a fault, and give the same result and memory on the processor.
 
 In December 2026 an independent review tried to break the check. It found no function that reads or writes outside its buffers. It did find two faults in the version before this one: `xgetbv` with a wrong register number could end the JVM, and the upper lanes of a float parameter counted as written, so leftovers of the JVM could be stored into your buffer. Both are fixed, each with a test.
 
