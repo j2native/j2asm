@@ -111,11 +111,13 @@ The ideas are not new. Typed Assembly Language (Morrisett and others) gave assem
 ## How it is tested
 
 - 40,000 random instructions must encode to the same bytes as clang's assembler.
-- More than 60 snippets of wrong assembly must be refused by javac, and some 60 wrong functions by the verifier, for the stated reason.
+- More than 60 snippets of wrong assembly must be refused by javac, and more than 100 wrong functions by the verifier, for the stated reason.
 - What the verifier believes about each instruction (what it reads, what it writes, how many bytes of memory it reaches) is compared with what the processor does, for 1,248 forms: one part of the input is changed at a time, and memory ends at a page that may not be touched.
 - 20,000 single accesses near the ends of a buffer: the verifier must accept exactly the ones that run without a fault.
 - Random functions (90,000 per build, 20,000 of them with the buffer as the fifth or sixth parameter, two in five on bytes or 16-bit numbers; `-Dj2asm.fuzz=` for more): whatever the verifier accepts must run in managed mode without a fault, and give the same result and memory on the processor, and in managed mode as on the other system.
 
-In December 2026 an independent review tried to break the check. It found no function that reads or writes outside its buffers. It did find two faults in the version before this one: `xgetbv` with a wrong register number could end the JVM, and the upper lanes of a float parameter counted as written, so leftovers of the JVM could be stored into your buffer. Both are fixed, each with a test.
+In December 2026 an independent review tried to break the check. It found no function that reads or writes outside its buffers. It did find two faults in an earlier version: `xgetbv` with a wrong register number could end the JVM, and the upper lanes of a float parameter counted as written, so leftovers of the JVM could be stored into your buffer. Both were fixed, each with a test.
+
+Two more came to light afterwards, and both are fixed with this version. The second of those fixes had missed one instruction: `vfmadd231ps` also reads the register it adds to, so the upper lanes of a float parameter could still reach your buffer through it, although this page said the fault was closed. And an argument could get lost, on one system only: a function that saved `rsi` for itself, wrote to it and then read its second parameter got the parameter on Windows, but its own value on Linux, where that parameter arrives in `rsi`. The checks of its memory accesses still held, but its result was wrong without a word. Such a function is refused now on both systems, and the message says where the argument lives.
 
 This is strong evidence, not a proof. In its first days the verifier had two holes, both from its own arithmetic overflowing on numbers near 2^63, and the random test missed them because its constants were small. Both are closed, and the test now uses such numbers.
