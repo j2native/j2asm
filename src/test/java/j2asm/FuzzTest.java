@@ -88,7 +88,7 @@ class FuzzTest {
 	Fn<Call6<Long, Long, Long, Long, Long, MemorySegment, Long>> bufferSixth() { var small = onBytes(); var buffer = buffer(small); var seed = rnd.nextLong(); return fn(int64(), int64(), int64(), int64(), len(), buffer, retI64, (a, b, c, x, n, p) -> body(seed, small, p, n, x).saving(RBX, R12)); }
 	Body body(long seed, boolean small, Rw<El.I64> p, Num n, Num x) {
 		tiny = small;
-		rnd.setSeed(seed); // the body is built once per assembly and must come out the same
+		rnd.setSeed(seed); // the body is built several times and must come out the same
 		var labels = new ArrayList<Label>();
 		for (var i = 0; i < 2 + rnd.nextInt(5); i++) labels.add(new Label("b" + i));
 		var blocks = new ArrayList<Block>();

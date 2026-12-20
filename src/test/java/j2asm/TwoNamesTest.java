@@ -1,7 +1,9 @@
 package j2asm;
 
 import java.lang.foreign.MemorySegment;
-import java.util.List;
+import java.util.*;
+import java.util.function.BiFunction;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import static j2asm.Asm.*;
 import static j2asm.Cond.*;
@@ -86,7 +88,33 @@ class TwoNamesTest {
 		Fn<?> unsaved = fn(int64(), retI64, a -> code(block(mov(RSI, a), mov(RAX, RSI)).ret())); asm(unsaved, Abi.SYSV); assertThrows(AsmError.class, () -> asm(unsaved, Abi.WIN64));
 		var e = assertThrows(AsmError.class, () -> asm(fn(int64(), int64(), retI64, (a, b) -> code(block(mov(RSI, 5L), mov(RAX, b)).ret())), Abi.SYSV)); assertTrue(e.getMessage().contains("on Linux"));
 	}
+	/** The first register that none of these is in: a body may look, and is right when it names every one that is taken. */
+	static R64 free(Int64... taken) { return Stream.of(RCX, RDX, R8, R9).filter(r -> Arrays.stream(taken).noneMatch(t -> t.reg() == r)).findFirst().orElseThrow(); }
+	static Fn<Call2<Long, Long, Long>> plusFive(BiFunction<Num, Num, R64> choice) {
+		return fn(int64(), int64(), retI64, (a, b) -> { var t = choice.apply(a, b); return code(block(mov(t, 5L), mov(RAX, b), add(RAX, t)).ret()).saving(RBP, R12); });
+	}
+	/** Once the second and the third gave 10 on Windows, where b was in the register they chose, and 12 on Linux. */
+	@Test void aRegisterChosenByWhereAParameterLies() {
+		gives(12, plusFive((a, b) -> free(a, b)), 1, 7);
+		faults("reads argument 2, but on Windows that lives in rdx", plusFive((a, b) -> free(a)), 1, 7);
+		for (var other : List.of(RBP, R12, R9)) faults("reads argument 2, but on Windows that lives in rdx", plusFive((a, b) -> a.reg() == RCX ? RDX : other), 1, 7);
+		faults("reads argument 2, but on Linux that lives in rsi", fn(int64(), int64(), retI64, (a, b) -> { var t = b.reg() == RSI ? RSI : R9; return code(block(mov(t, 5L), mov(RAX, b), add(RAX, t)).ret()).saving(RSI); }), 1, 7);
+		refused("reads argument 2, but on Windows that lives in xmm1", fn(int64(), float32(), retF32, (a, k) -> { var t = k == XMM0 ? XMM2 : XMM1; return code(block(vmovd(t, EAX(a)), vaddss(XMM0, k, k)).ret()); }));
+	}
+	/** Once this gave 18 on Windows and 19 on Linux, where both values were in rcx. */
+	@Test void twoValuesInOneRegister() {
+		Fn<Call2<Long, Long, Long>> f = fn(int64(), int64(), retI64, (a, b) -> { R64 t = free(a), u = free(a, b); return code(block(mov(RAX, b), mov(t, 5L), mov(u, 6L), add(RAX, t), add(RAX, u)).ret()); });
+		refused("mov rcx, 6: on Linux rcx stands for two values of the function's own, and on Windows each has a register, rdx and r8", f);
+		for (var abi : Abi.values()) assertThrows(AsmError.class, () -> Managed.link(f, 1000, abi));
+		gives(18, fn(int64(), int64(), retI64, (a, b) -> { R64 t = free(a, b), u = free(a, b, t); return code(block(mov(RAX, b), mov(t, 5L), mov(u, 6L), add(RAX, t), add(RAX, u)).ret()); }), 1, 7);
+		refused("ret: on Windows rax stands for two values", fn(int64(), int64(), retI64, (a, b) -> code(block(mov(a.reg() == RCX ? RAX : R10, 5L)).ret())));
+	}
 	@Test void aBodyThatComesOutDifferent() {
 		var n = new int[1]; assertTrue(assertThrows(AsmError.class, () -> asm(fn(int64(), retI64, a -> code(n[0]++ % 2 == 0 ? block(mov(RAX, a)).ret() : block(mov(RAX, a), inc(RAX)).ret())))).getMessage().contains("came out different"));
+		for (var abi : Abi.values()) for (var managed : List.of(false, true)) { // two lines that are there the first time only, in the body that was going to run: c was lost on Windows
+			var once = new ArrayDeque<Straight>(List.of(mov(R8, 5L), mov(R10, R8)));
+			Fn<Call3<Long, Long, Long, Long>> f = fn(int64(), int64(), int64(), retI64, (a, b, c) -> { var s = new ArrayList<>(once); once.clear(); s.add(mov(RAX, c)); s.add(add(RAX, R10)); return code(block(s.toArray(Straight[]::new)).ret()); });
+			assertTrue(assertThrows(AsmError.class, () -> { if (managed) Managed.link(f, 1000, abi); else asm(f, abi); }).getMessage().contains("came out different"));
+		}
 	}
 }

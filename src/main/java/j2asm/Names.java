@@ -7,13 +7,15 @@ import java.util.*;
  * system, so a body that writes under one name and reads under the other means one thing on Windows and another on Linux. The rule: whatever is read was last
  * written under the same name, on every path, where the call itself writes the parameters under theirs. A body that keeps it does on every system what it would
  * do if the parameters had registers of their own.
- * An instruction does not say by which name a register came into it. So the body is built once more with the parameters in registers that no system gives them:
- * an operand that moved was written with a parameter's name.
+ * An instruction does not say by which name a register came into it. So the body is built for each system, and once more with the parameters in registers that
+ * no system gives them: an operand that is in every build the register of one and the same parameter was written with that parameter's name, and any other with
+ * a register's own. A body may choose a register of its own by looking at where a parameter lies (reg() is public). Then the rule holds for what it chose, and
+ * two values that have a register each on one system may not share one on the other.
  */
 final class Names {
 	/** One instruction, with a bit for each register, vector registers from bit 16: read and written by their own names, read and written as parameters. */
 	record Use(int reads, int writes, int readsParams, int writesParams, String where, Op op) {
-		String text() { return where + (op == null ? "ret" : Print.line(op)); }
+		String text() { return line(where, op); }
 	}
 	/** The writes that may have been the last ones before some point: the registers written as a parameter, and for each register the write by its own name. */
 	static final class Last {
@@ -28,44 +30,71 @@ final class Names {
 	static final List<R64> APART = List.of(R64.RBX, R64.RBP, R64.R12, R64.R13, R64.R14, R64.R15);
 
 	final String system; final List<Reg> regs; final Body body; final int alike; final List<List<Use>> uses = new ArrayList<>();
+	/** Where each build has the parameters: the two systems in the order of Abi, then the one with the parameters apart. This object is about build number mine. */
+	private final List<List<Reg>> places; private final int mine;
+	/** For each register that the body uses by its own name, the one it is on the other system; and what is wrong when that is not one and the same. */
+	private final Reg[] twin = new Reg[32]; private String shared;
 	private final State any = new State(); private final Transfer transfer = new Transfer(Map.of());
 
-	/** One for each system the function can be assembled for. What one convention allows and the other does not (xmm8, rsi without saving it) is refused there and not here. */
-	static List<Names> of(Fn<?> fn) {
+	/**
+	 * One for each system the function can be assembled for. What one convention allows and the other does not (xmm8, rsi without saving it) is refused there and
+	 * not here. built is the body that is going to run, under the convention host: that one is looked at, since a copy of it may have come out different.
+	 */
+	static List<Names> of(Fn<?> fn, Abi host, Body built) {
+		var places = new ArrayList<List<Reg>>(); var builds = new ArrayList<Body>(); var out = new ArrayList<Names>();
+		for (var abi : Abi.values()) { var regs = abi.assign(fn.params); places.add(regs); builds.add(abi == host ? built : fn.body(abi, regs)); }
 		var apart = new ArrayList<Reg>(); for (var p : fn.params) apart.add(p.kind == Kind.FLOAT32 ? Xmm.values()[8 + apart.size()] : APART.get(apart.size()));
-		var moved = fn.body(null, apart); var out = new ArrayList<Names>();
-		for (var abi : Abi.values()) { var regs = abi.assign(fn.params); var body = fn.body(abi, regs); if (allowed(body, abi)) out.add(new Names(fn, abi, regs, body, moved)); }
+		places.add(apart); builds.add(fn.body(null, apart));
+		for (var abi : Abi.values()) if (allowed(builds.get(abi.ordinal()), abi)) out.add(new Names(fn, abi, places, builds));
+		if (out.size() == 2) for (var n : out) if (n.shared != null) throw new AsmError(n.shared);
 		return out;
 	}
 	private static boolean allowed(Body body, Abi abi) { try { Lower.check(body, abi); return true; } catch (AsmError e) { return false; } }
-	static void check(Fn<?> fn) {
-		var faults = of(fn).stream().flatMap(n -> n.faults().stream()).toList();
+	static void check(Fn<?> fn, Abi host, Body built) {
+		var faults = of(fn, host, built).stream().flatMap(n -> n.faults().stream()).toList();
 		if (!faults.isEmpty()) throw new AsmError("not proven safe:\n  " + String.join("\n  ", faults));
 	}
 
-	Names(Fn<?> fn, Abi abi, List<Reg> regs, Body body, Body moved) {
-		system = abi == Abi.WIN64 ? "Windows" : "Linux"; this.regs = regs; this.body = body; transfer.seen = new ArrayList<>(); Arrays.fill(any.v, true);
-		var other = (abi == Abi.WIN64 ? Abi.SYSV : Abi.WIN64).assign(fn.params); var alike = 0; for (var i = 0; i < regs.size(); i++) if (regs.get(i) == other.get(i)) alike |= bit(regs.get(i)); this.alike = alike;
-		if (body.blocks.size() != moved.blocks.size()) throw changed();
+	private Names(Fn<?> fn, Abi abi, List<List<Reg>> places, List<Body> builds) {
+		this.places = places; mine = abi.ordinal(); system = system(mine); regs = places.get(mine); body = builds.get(mine); transfer.seen = new ArrayList<>(); Arrays.fill(any.v, true);
+		var other = places.get(1 - mine); var alike = 0; for (var i = 0; i < regs.size(); i++) if (regs.get(i) == other.get(i)) alike |= bit(regs.get(i)); this.alike = alike;
+		for (var x : builds) if (x.blocks.size() != body.blocks.size()) throw changed();
 		for (var b = 0; b < body.blocks.size(); b++) {
-			var ops = body.blocks.get(b).body; var ops2 = moved.blocks.get(b).body; if (ops.size() != ops2.size()) throw changed();
-			var where = body.blocks.get(b).label + ": "; var list = new ArrayList<Use>(); uses.add(list);
-			for (var k = 0; k < ops.size(); k++) list.add(use(where, ops.get(k), ops2.get(k)));
-			if (body.blocks.get(b).exit instanceof Exit.Ret && fn.res.kind != Kind.NOTHING) list.add(new Use(bit(fn.res.kind == Kind.FLOAT32 ? Xmm.XMM0 : R64.RAX), 0, 0, 0, where, null));
+			var block = body.blocks.get(b); var ops = new ArrayList<List<Op>>(); for (var x : builds) ops.add(x.blocks.get(b).body);
+			for (var x : ops) if (x.size() != block.body.size()) throw changed();
+			var where = block.label + ": "; var list = new ArrayList<Use>(); uses.add(list);
+			for (var k = 0; k < block.body.size(); k++) { var at = k; list.add(use(where, ops.stream().map(x -> x.get(at)).toList())); }
+			if (!(block.exit instanceof Exit.Ret) || fn.res.kind == Kind.NOTHING) continue;
+			var result = fn.res.kind == Kind.FLOAT32 ? Xmm.XMM0 : R64.RAX; own(where, null, result, result); list.add(new Use(bit(result), 0, 0, 0, where, null));
 		}
 	}
 	static AsmError changed() { return new AsmError("the body came out different when it was built a second time: it may depend on its parameters only"); }
-	static int bit(Reg r) { return 1 << (r instanceof Xmm || r instanceof Ymm ? 16 : 0) + r.code(); }
+	private static String system(int build) { return build == Abi.WIN64.ordinal() ? "Windows" : "Linux"; }
+	private static String line(String where, Op op) { return where + (op == null ? "ret" : Print.line(op)); }
+	private static int number(Reg r) { return (r instanceof Xmm || r instanceof Ymm ? 16 : 0) + r.code(); }
+	static int bit(Reg r) { return 1 << number(r); }
 
-	private Use use(String where, Op op, Op moved) {
-		var reads = split(operands(op), operands(moved)); var writes = split(op.writes(), moved.writes());
+	/** The same instruction of every build. */
+	private Use use(String where, List<Op> builds) {
+		var op = builds.get(mine); var reads = split(where, op, builds.stream().map(this::operands).toList()); var writes = split(where, op, builds.stream().map(Op::writes).toList());
 		if ((reads[0] == 0 || reads[1] == 0) && seen(op).isEmpty()) reads[0] = reads[1] = 0; // xor x, x reads nothing, unless it is one register under two names
 		return new Use(reads[0], writes[0], reads[1], writes[1], where, op);
 	}
-	private static int[] split(List<? extends Reg> here, List<? extends Reg> moved) {
-		if (here.size() != moved.size()) throw changed();
-		var out = new int[2]; for (var k = 0; k < here.size(); k++) out[here.get(k) == moved.get(k) ? 0 : 1] |= bit(here.get(k));
+	private int[] split(String where, Op op, List<? extends List<? extends Reg>> builds) {
+		var here = builds.get(mine); for (var x : builds) if (x.size() != here.size()) throw changed();
+		var out = new int[2];
+		for (var k = 0; k < here.size(); k++) if (parameter(builds, k)) out[1] |= bit(here.get(k)); else { out[0] |= bit(here.get(k)); own(where, op, here.get(k), builds.get(1 - mine).get(k)); }
 		return out;
+	}
+	/** Whether operand k is in every build the register of one and the same parameter. */
+	private boolean parameter(List<? extends List<? extends Reg>> builds, int k) {
+		for (var i = 0; i < regs.size(); i++) { var same = true; for (var b = 0; b < builds.size(); b++) same &= number(places.get(b).get(i)) == number(builds.get(b).get(k)); if (same) return true; }
+		return false;
+	}
+	private void own(String where, Op op, Reg here, Reg there) {
+		var first = twin[number(here)]; if (first == null) twin[number(here)] = there;
+		if (first != null && number(first) != number(there) && shared == null) shared = line(where, op) + ": on " + system + " " + here.text() + " stands for two values of the function's own, and on " + system(1 - mine)
+			+ " each has a register, " + first.text() + " and " + there.text() + ": a register chosen by where the parameters lie must not be one that another value is in";
 	}
 	/** Operand by operand what an instruction reads, as the verifier sees it, and both operands of those that may be a zeroing. */
 	private List<? extends Reg> operands(Op op) {

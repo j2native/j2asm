@@ -22,7 +22,7 @@ public final class Managed {
 		var regs = abi.assign(fn.params);
 		var body = fn.body(abi, regs);
 		Lower.check(body, abi);
-		var run = MethodHandles.insertArguments(RUN, 0, fn, body, regs, Names.of(fn), maxSteps).asCollector(Object[].class, regs.size()).asType(Binding.type(fn));
+		var run = MethodHandles.insertArguments(RUN, 0, fn, body, regs, Names.of(fn, abi, body), maxSteps).asCollector(Object[].class, regs.size()).asType(Binding.type(fn));
 		return Binding.call(fn, Binding.guarded(fn, body.contract, run, true));
 	}
 	static final MethodHandle RUN = find();

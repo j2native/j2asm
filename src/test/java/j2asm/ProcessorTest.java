@@ -43,7 +43,7 @@ class ProcessorTest {
 				var op = Forms.all(new Addr(R64.RCX, null, 1, 0, null)).get(k); var text = Print.line(op); var name = name(op);
 				var f = jit.link(Forms.function(k, 32)); var managed = Managed.link(Forms.function(k, 32));
 				var written = new HashSet<Integer>(); for (var r : op.writes()) written.add(r instanceof Xmm || r instanceof Ymm ? 32 * r.code() : 128 + 8 * List.of(Forms.GENERAL).indexOf(R64.values()[r.code()]));
-				var rules = Names.of(Forms.function(k, 32)); assertEquals(2, rules.size(), text); // what the rule about names is told, for each system; the instruction is the eighth of its function
+				var rules = Names.of(Forms.function(k, 32), null, null); assertEquals(2, rules.size(), text); // what the rule about names is told, for each system; the instruction is the eighth of its function
 				for (var n : rules) {
 					var u = n.uses.getFirst().get(7); assertEquals(op.getClass(), u.op().getClass());
 					for (var r : op.writes()) assertTrue((u.writes() & Names.bit(r)) != 0, () -> "the rule about names misses that " + r.text() + " is written: " + text);
