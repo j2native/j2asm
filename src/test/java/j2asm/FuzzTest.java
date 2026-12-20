@@ -14,14 +14,14 @@ import static org.junit.jupiter.api.Assertions.*;
  * More of them: -Dj2asm.fuzz=1000000 -Dj2asm.seed=7
  */
 class FuzzTest {
-	static final R64[] SCRATCH = { RAX, R10, R11, RCX, RDX, R8, R9 }, SCRATCH_OF_SIX = { RAX, RBX, R12, RCX, RDX, R8, R9 }; // r10 and r11 hold the fifth and sixth argument on Windows
-	R64[] scratch = SCRATCH;
+	static final R64[] SCRATCH = { RAX, R10, R11, RCX, RDX, R8, R9 }, SCRATCH_OF_SIX = { RAX, RBX, R12, RCX, RDX, R8, R9, R10, R11 }, MIXED = { RAX, R10, R11, RCX, RDX, R8, R9, RSI, RDI };
+	R64[] scratch = SCRATCH; int often = 12; // one register in so many is any of them, and so perhaps one that holds an argument, here or on the other system
 	static final int[] SMALL = { 0, 1, 2, 3, 4, 8, -1, -2 };
 	/** Where arithmetic about numbers goes wrong, the verifier's own included. */
 	static final long[] EDGE = { Long.MAX_VALUE, Long.MIN_VALUE, 1L << 63 - 3, 1L << 62, 1L << 61, 1L << 60, Integer.MAX_VALUE, Integer.MIN_VALUE, 1L << 32 };
 	final Random rnd = new Random(Long.getLong("j2asm.seed", 1));
 	<T> T pick(List<T> a) { return a.get(rnd.nextInt(a.size())); }
-	R64 r() { return scratch[rnd.nextInt(rnd.nextInt(12) == 0 ? scratch.length : 3)]; } // mostly the registers the entry sets
+	R64 r() { return scratch[rnd.nextInt(rnd.nextInt(often) == 0 ? scratch.length : 3)]; } // mostly the registers the entry sets
 	int small() { return SMALL[rnd.nextInt(SMALL.length)]; }
 	long edge() { return EDGE[rnd.nextInt(EDGE.length)] * (rnd.nextInt(3) == 0 ? -1 : 1) + small(); }
 	/** Set for a function over bytes, 16-bit numbers or longs that uses the instructions on them; room is how many bytes the last guard promised. */
@@ -81,7 +81,7 @@ class FuzzTest {
 	/** Random blocks; the entry sets most registers, so that reading them is usually allowed. */
 	Fn<Call3<MemorySegment, Long, Long, Long>> function() {
 		var small = onBytes(); var buffer = buffer(small); var seed = rnd.nextLong();
-		return fn(buffer, len(), int64(), retI64, (p, n, x) -> body(seed, small, p, n, x));
+		return fn(buffer, len(), int64(), retI64, (p, n, x) -> { var b = body(seed, small, p, n, x); return scratch == MIXED ? b.saving(RSI, RDI) : b; });
 	}
 	/** The same functions with the buffer fifth and a number sixth, or the number fifth and the buffer sixth. */
 	Fn<Call6<Long, Long, Long, Long, MemorySegment, Long, Long>> bufferFifth() { var small = onBytes(); var buffer = buffer(small); var seed = rnd.nextLong(); return fn(int64(), int64(), int64(), len(), buffer, int64(), retI64, (a, b, c, n, p, x) -> body(seed, small, p, n, x).saving(RBX, R12)); }
@@ -139,17 +139,20 @@ class FuzzTest {
 		return out;
 	}
 	@Test void whatIsAcceptedIsSafe() { run(0, Integer.getInteger("j2asm.fuzz", 50_000)); }
+	/** Registers that hold an argument, written and read by their own names all the time. */
+	@Test void alsoWithTheRegistersOfTheArguments() { scratch = MIXED; often = 3; run(0, Integer.getInteger("j2asm.fuzz", 50_000) * 2 / 5); }
 	@Test void alsoWithTheBufferFifth() { scratch = SCRATCH_OF_SIX; run(1, Integer.getInteger("j2asm.fuzz", 50_000) / 5); }
 	@Test void alsoWithTheBufferSixth() { scratch = SCRATCH_OF_SIX; run(2, Integer.getInteger("j2asm.fuzz", 50_000) / 5); }
 	void run(int shape, int total) {
-		int accepted = 0, touching = 0, looping = 0, runs = 0, endless = 0, refused = 0, refusedAndFaulted = 0, narrowTouching = 0;
+		int accepted = 0, touching = 0, mixed = 0, looping = 0, runs = 0, endless = 0, refused = 0, refusedAndFaulted = 0, narrowTouching = 0;
 		for (var i = 0; i < total; i++) {
 			Fn<?> f = switch (shape) { case 0 -> function(); case 1 -> bufferFifth(); default -> bufferSixth(); };
 			var after = rnd.nextLong();
 			String text = null;
-			try { text = asm(f).gas("f"); } catch (AsmError e) { if (!e.getMessage().startsWith("not proven safe")) throw e; }
+			try { text = asm(f).gas("f"); } catch (AsmError e) { if (!e.getMessage().startsWith("not proven safe")) throw e; if (e.getMessage().contains("in another register") || e.getMessage().contains("by that name")) mixed++; }
+			var other = Abi.host() == Abi.WIN64 ? Abi.SYSV : Abi.WIN64; if (text != null) asm(f, other); // accepted here is accepted there
 			rnd.setSeed(after);
-			var managed = three(Managed.link(f, 5_000), shape);
+			var managed = three(Managed.link(f, 5_000), shape); var elsewhere = three(Managed.link(f, 5_000, other), shape);
 			rnd.setSeed(after);
 			try (var arena = Arena.ofConfined(); var jit = new Jit()) {
 				var nat = text == null ? null : three(jit.link(f), shape);
@@ -168,12 +171,13 @@ class FuzzTest {
 						throw new AssertionError("accepted, and then: " + e.getMessage() + "\nn=" + start.length / elem + " x=" + x + "\n" + text, e);
 					}
 					if (nat == null) continue;
-					runs++;
-					assertEquals(want, run(nat, s, start, x), "managed and native differ, n=" + start.length / elem + " x=" + x + "\n" + text);
+					runs++; var what = "n=" + start.length / elem + " x=" + x + "\n" + text;
+					assertEquals(want, run(nat, s, start, x), () -> "managed and native differ, " + what);
+					assertEquals(want, run(elsewhere, s, start, x), () -> "the other system gives something else, " + what);
 				}
 			}
 		}
-		System.out.println(total + " functions: " + accepted + " accepted, " + touching + " of them touching memory (" + narrowTouching + " with the byte and 16-bit instructions), " + runs + " runs native = managed, " + endless + " endless; " + refused + " refused, of which " + refusedAndFaulted + " really faulted in a few tries");
+		System.out.println(total + " functions: " + accepted + " accepted, " + touching + " of them touching memory (" + narrowTouching + " with the byte and 16-bit instructions), " + runs + " runs native = managed = managed as on the other system, " + endless + " endless; " + refused + " refused, " + mixed + " of them for a register under two names, of which " + refusedAndFaulted + " really faulted in a few tries");
 		assertTrue(narrowTouching > total / 300, "too few with the byte and 16-bit instructions");
 		assertTrue(touching > total / 100, "the generator makes too few interesting functions to prove anything");
 	}

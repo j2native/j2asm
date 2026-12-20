@@ -47,7 +47,7 @@ class PixelRowTest {
 	@Test void everyLengthForEachSystem() {
 		for (var abi : Abi.values()) {
 			var f = PixelRow.row(); var regs = abi.assign(f.params); var body = f.body(abi, regs);
-			lengths((y, u, v, out, n) -> Managed.run(f, body, regs, Managed.STEPS, new Object[] { y, u, v, out, n }));
+			lengths((y, u, v, out, n) -> Managed.run(f, body, regs, Names.of(f), Managed.STEPS, new Object[] { y, u, v, out, n }));
 		}
 	}
 	@Test void everyColourThereIs() {

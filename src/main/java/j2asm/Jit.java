@@ -20,8 +20,9 @@ public final class Jit implements AutoCloseable {
 	public Jit() { this(Arena.ofShared()); }
 	private Jit(Arena arena) { this.arena = arena; }
 	/**
-	 * For functions that are used as long as the program runs: their code is never freed, and close() throws. A call is then several nanoseconds cheaper,
-	 * because nobody has to count who is inside, which is what keeps close() from freeing code that is running.
+	 * For functions that are linked once and used as long as the program runs. The memory of their code is never given back, not even when nothing uses them
+	 * any more, and close() throws: do not link functions with it again and again. A call is several nanoseconds cheaper, because nobody has to count who
+	 * is inside, which is what keeps close() from freeing code that is running.
 	 */
 	public static Jit forever() { return new Jit(Arena.global()); }
 

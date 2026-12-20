@@ -18,6 +18,7 @@ public final class Code {
 		body = fn.body(abi, regs);
 		var entry = abi.entry(regs);
 		lines = lines(entry, -1);
+		Names.check(fn);
 		new Verifier(fn, regs, body).verify();
 		for (var a : entry) if (a.load().needs() != null) needs.add(a.load().needs());
 		for (var l : lines) {

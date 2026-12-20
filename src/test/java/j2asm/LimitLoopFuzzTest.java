@@ -60,7 +60,7 @@ class LimitLoopFuzzTest {
 					try { want = managed.call(s, (long) n, x); }
 					catch (AsmFault e) { if (e.getMessage().startsWith("stopped after")) { endless++; continue; } throw new AssertionError("accepted, and then: " + e.getMessage() + " n=" + n + " x=" + x + "\n" + asm(f).gas("f"), e); }
 					runs++;
-					assertEquals(want, (long) nat.call(s, (long) n, x), "managed and native differ, n=" + n + " x=" + x + "\n" + asm(f).gas("f"));
+					assertEquals(want, (long) nat.call(s, (long) n, x), () -> "managed and native differ, x=" + x + "\n" + asm(f).gas("f"));
 				}
 			}
 		}
