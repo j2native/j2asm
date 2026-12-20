@@ -115,34 +115,40 @@ sealed interface Op extends Line {
 	/**
 	 * The vector register whose upper lanes flow into the result unchanged, or null when the instruction writes the whole destination. A scalar float
 	 * instruction writes lane 0 and leaves lanes 1 to 3 as they were in its first source (in the accumulator for the fused ones), so the result is
-	 * only as defined as that source is.
+	 * only as defined as that source is. Exhaustive: a new instruction must say.
 	 */
 	default Reg upperFrom() {
 		return switch (this) {
 			case Scalar i -> i.op.accumulates() ? i.d : i.a;
-			default -> null;
+			case Arith _, Load _, LoadDq _, Broadcast _, BroadcastX _, BroadcastI _, LoadSs _, Extract128 _, ExtractI128 _, MovdIn _ -> null; // written whole: lanes the instruction does not fill are cleared
+			case Mov64 _, MovImm _, Store64 _, Mov32 _, Store32 _, Lea _, Not _, Cpuid _, Xgetbv _, Alu64 _, AluM64 _, Alu32 _, Test _, Neg _, Bump _, Shift _, Imul _, ImulImm _, ImulM _, Cmov _, Movsxd _, Vzeroupper _,
+				Store _, StoreDq _, StoreSs _, MovdOut _, Pextrd _ -> null; // no vector register is written
+			case Group _ -> throw new IllegalStateException("a group is lowered first");
 		};
 	}
-	/** The CPU feature it needs, or null for the baseline. */
+	/** The CPU feature it needs, or null for the baseline. Exhaustive. */
 	default Feature needs() {
 		return switch (this) {
 			case Arith i -> i.op.integer() && !i.d.wide() ? Feature.AVX : i.op.needs;
 			case Scalar i -> i.op.needs;
-			case Load i -> Feature.AVX; case Store i -> Feature.AVX; case Broadcast i -> Feature.AVX; case LoadSs i -> Feature.AVX; case StoreSs i -> Feature.AVX; case Extract128 i -> Feature.AVX; case BroadcastX i -> Feature.AVX2; case Vzeroupper i -> Feature.AVX; case LoadDq i -> Feature.AVX; case StoreDq i -> Feature.AVX; case BroadcastI i -> Feature.AVX2; case ExtractI128 i -> Feature.AVX2; case MovdIn i -> Feature.AVX; case MovdOut i -> Feature.AVX; case Pextrd i -> Feature.AVX;
-			default -> null;
+			case Load _, Store _, Broadcast _, LoadSs _, StoreSs _, Extract128 _, Vzeroupper _, LoadDq _, StoreDq _, MovdIn _, MovdOut _, Pextrd _ -> Feature.AVX;
+			case BroadcastX _, BroadcastI _, ExtractI128 _ -> Feature.AVX2;
+			case Mov64 _, MovImm _, Store64 _, Mov32 _, Store32 _, Lea _, Not _, Cpuid _, Xgetbv _, Alu64 _, AluM64 _, Alu32 _, Test _, Neg _, Bump _, Shift _, Imul _, ImulImm _, ImulM _, Cmov _, Movsxd _ -> null;
+			case Group _ -> throw new IllegalStateException("a group is lowered first");
 		};
 	}
-	/** Its memory operand, or null. */
+	/** Its memory operand, or null. Exhaustive: the count of unchecked operands (Code.raw) rests on it. */
 	default Addr memory() {
 		return switch (this) {
-			case Mov64 i when i.s instanceof Mem m -> m.addr(); case Mov32 i when i.s instanceof Mem m -> m.addr(); case Movsxd i when i.s instanceof Mem m -> m.addr(); case ImulM i -> i.m.addr(); case LoadDq i -> i.m.addr(); case StoreDq i -> i.d.addr(); case BroadcastI i when i.s instanceof Mem m -> m.addr();
-			case Alu64 i when i.s instanceof Mem m -> m.addr(); case Alu32 i when i.s instanceof Mem m -> m.addr();
-			case Arith i when i.b instanceof Mem m -> m.addr(); case Scalar i when i.b instanceof Mem m -> m.addr();
-			case Store64 i -> i.d.addr(); case Store32 i -> i.d.addr(); case AluM64 i -> i.d.addr();
-			case Load i -> i.m.addr(); case Store i -> i.d.addr(); case Broadcast i -> i.m.addr(); case LoadSs i -> i.m.addr(); case StoreSs i -> i.d.addr();
-			default -> null;
+			case Mov64 i -> of(i.s); case Mov32 i -> of(i.s); case Movsxd i -> of(i.s); case Alu64 i -> of(i.s); case Alu32 i -> of(i.s);
+			case Arith i -> of(i.b); case Scalar i -> of(i.b); case BroadcastI i -> of(i.s);
+			case ImulM i -> i.m.addr(); case LoadDq i -> i.m.addr(); case Load i -> i.m.addr(); case Broadcast i -> i.m.addr(); case LoadSs i -> i.m.addr();
+			case Store64 i -> i.d.addr(); case Store32 i -> i.d.addr(); case AluM64 i -> i.d.addr(); case StoreDq i -> i.d.addr(); case Store i -> i.d.addr(); case StoreSs i -> i.d.addr();
+			case Lea _, MovImm _, Not _, Cpuid _, Xgetbv _, Test _, Neg _, Bump _, Shift _, Imul _, ImulImm _, Cmov _, Vzeroupper _, BroadcastX _, ExtractI128 _, Extract128 _, MovdIn _, MovdOut _, Pextrd _ -> null; // lea computes an address and reads nothing
+			case Group _ -> throw new IllegalStateException("a group is lowered first");
 		};
 	}
+	private static Addr of(Object operand) { return operand instanceof Mem m ? m.addr() : null; }
 	/** Groups taken apart, in order. */
 	static List<Op> flat(List<? extends Straight> body) {
 		var out = new ArrayList<Op>();
